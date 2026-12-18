@@ -122,7 +122,8 @@ class ToneBeatViewModel(
     }
 
     fun selectPreset(id: PresetId) {
-        if (_uiState.value.training.phase.isActive) return
+        val current = _uiState.value
+        if (!current.settingsLoaded || current.training.phase.isActive) return
         _uiState.update { it.copy(selectedPresetId = id) }
         launchSettingsWrite { settingsRepository.setPresetId(id.key) }
     }

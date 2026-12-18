@@ -210,9 +210,12 @@ class ToneBeatViewModelTest {
             runCurrent()
             assertThat(harness.viewModel.uiState.value.settingsLoaded).isFalse()
 
+            harness.viewModel.selectPreset(PresetId.ADVANCED)
             harness.viewModel.startTraining()
             runCurrent()
             assertThat(harness.viewModel.uiState.value.training.phase).isEqualTo(TrainingPhase.IDLE)
+            assertThat(harness.viewModel.uiState.value.selectedPresetId)
+                .isEqualTo(PresetId.BEGINNER)
 
             settings.publish(SettingsV1(presetId = "advanced"))
             runCurrent()

@@ -199,6 +199,7 @@ private fun IdleContent(
             subtitle = stringResource(R.string.preset_beginner_hint),
             timing = timingDescription(TrainingPreset.Beginner),
             selected = selected == PresetId.BEGINNER,
+            enabled = uiState.settingsLoaded,
             onClick = { onSelectPreset(PresetId.BEGINNER) },
         )
         Spacer(Modifier.height(10.dp))
@@ -207,6 +208,7 @@ private fun IdleContent(
             subtitle = stringResource(R.string.preset_advanced_hint),
             timing = timingDescription(TrainingPreset.Advanced),
             selected = selected == PresetId.ADVANCED,
+            enabled = uiState.settingsLoaded,
             onClick = { onSelectPreset(PresetId.ADVANCED) },
         )
 
@@ -253,6 +255,7 @@ private fun PresetOption(
     subtitle: String,
     timing: String,
     selected: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(24.dp)
@@ -272,11 +275,16 @@ private fun PresetOption(
             .clip(shape)
             .background(container)
             .border(BorderStroke(1.dp, borderColor), shape)
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                onClick = onClick,
+                role = Role.RadioButton,
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
         Spacer(Modifier.size(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
