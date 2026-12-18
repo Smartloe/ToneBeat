@@ -12,12 +12,15 @@ import com.tonebeat.data.schema.SettingsV1
 import com.tonebeat.data.schema.StatsV1
 import com.tonebeat.data.settings.SettingsRepository
 import com.tonebeat.data.stats.StatsRepository
+import com.tonebeat.data.update.UpdateInfo
+import com.tonebeat.data.update.UpdateRepository
 import com.tonebeat.feature.training.sensory.ConfigurableSensoryFeedback
 import com.tonebeat.rhythm.model.PresetId
 import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingPreset
 import com.tonebeat.rhythm.sensory.SensoryFeedback
 import com.tonebeat.rhythm.time.MonotonicClock
+import java.io.File
 import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
@@ -38,6 +41,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ToneBeatViewModelTest {
+    // ToneBeatViewModel and its update state live in the same package.
 
     private class FakeDataStore<T>(initial: T) : DataStore<T> {
         private val state = MutableStateFlow(initial)
@@ -92,6 +96,29 @@ class ToneBeatViewModelTest {
         }
     }
 
+    private class FakeUpdateRepository(
+        val info: UpdateInfo?,
+        private val failCheck: Boolean = false,
+        private val failDownload: Boolean = false,
+    ) : UpdateRepository {
+        var checkCalls = 0
+        var downloadCalls = 0
+
+        override suspend fun checkForUpdate(): UpdateInfo? {
+            checkCalls++
+            if (failCheck) throw IOException("network down")
+            return info
+        }
+
+        override suspend fun downloadUpdate(info: UpdateInfo, onProgress: (Int) -> Unit): File {
+            downloadCalls++
+            onProgress(40)
+            if (failDownload) throw IOException("download interrupted")
+            onProgress(100)
+            return File("update-${info.tagName}.apk")
+        }
+    }
+
     private class FakeSensory : ConfigurableSensoryFeedback {
         val cues = mutableListOf<TrainingPhase>()
         var taps = 0
@@ -131,6 +158,7 @@ class ToneBeatViewModelTest {
         val statsStore: DataStore<StatsV1>,
         val sensory: FakeSensory,
         val gateway: FakeGateway,
+        val updateRepository: UpdateRepository?,
     )
 
     private fun createHarness(
@@ -138,6 +166,7 @@ class ToneBeatViewModelTest {
         settingsStore: DataStore<SettingsV1> = FakeDataStore(SettingsV1()),
         statsStore: DataStore<StatsV1> = FakeDataStore(StatsV1()),
         permitted: () -> Boolean = { true },
+        updateRepository: UpdateRepository? = null,
     ): Harness {
         val sensory = FakeSensory()
         val gateway = FakeGateway()
@@ -159,12 +188,14 @@ class ToneBeatViewModelTest {
                 reminderScheduler = scheduler,
                 clock = MonotonicClock { testScope.testScheduler.currentTime },
                 sensory = sensory,
+                updateRepository = updateRepository,
+                appVersionName = "0.1.0",
                 newSessionId = { "session-${++id}" },
                 today = { LocalDate.parse("2026-12-18") },
             ) as T
         }
         val viewModel = ViewModelProvider(store, factory)[ToneBeatViewModel::class.java]
-        return Harness(viewModel, store, settingsStore, statsStore, sensory, gateway)
+        return Harness(viewModel, store, settingsStore, statsStore, sensory, gateway, updateRepository)
     }
 
     private suspend fun TestScope.playCompliantSession(viewModel: ToneBeatViewModel) {
@@ -222,11 +253,9 @@ class ToneBeatViewModelTest {
             val loaded = harness.viewModel.uiState.value
             assertThat(loaded.settingsLoaded).isTrue()
             assertThat(loaded.selectedPresetId).isEqualTo(PresetId.ADVANCED)
-
-            harness.viewModel.startTraining()
-            runCurrent()
-            assertThat(harness.viewModel.uiState.value.training.preset)
-                .isEqualTo(TrainingPreset.Advanced)
+            // The tap made during the disk read is honored with the saved preset.
+            assertThat(loaded.training.phase).isEqualTo(TrainingPhase.CONTRACT)
+            assertThat(loaded.training.preset).isEqualTo(TrainingPreset.Advanced)
             harness.viewModel.cancelTraining()
             runCurrent()
             harness.store.clear()
@@ -384,6 +413,72 @@ class ToneBeatViewModelTest {
             assertThat((flaky.current as StatsV1).days.single().sessions).isEqualTo(1)
             assertThat(harness.viewModel.uiState.value.stats.todaySessions).isEqualTo(1)
             harness.store.clear()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `automatic update check offers download and exposes ready file`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val info = UpdateInfo(
+                tagName = "v0.1.2-mvp",
+                notes = "notes",
+                apkUrl = "https://example.test/ToneBeat.apk",
+                sizeBytes = 123L,
+                sha256 = null,
+            )
+            val updates = FakeUpdateRepository(info)
+            val harness = createHarness(this, updateRepository = updates)
+            runCurrent()
+            val available = harness.viewModel.uiState.value.update
+            assertThat(updates.checkCalls).isEqualTo(1)
+            assertThat(available.phase).isEqualTo(UpdatePhase.AVAILABLE)
+            assertThat(available.info).isEqualTo(info)
+            assertThat(available.promptDismissed).isFalse()
+
+            harness.viewModel.dismissUpdatePrompt()
+            assertThat(harness.viewModel.uiState.value.update.promptDismissed).isTrue()
+            harness.viewModel.showUpdatePrompt()
+            assertThat(harness.viewModel.uiState.value.update.promptDismissed).isFalse()
+
+            harness.viewModel.downloadUpdate()
+            runCurrent()
+            val ready = harness.viewModel.uiState.value.update
+            assertThat(updates.downloadCalls).isEqualTo(1)
+            assertThat(ready.phase).isEqualTo(UpdatePhase.READY_TO_INSTALL)
+            assertThat(ready.progress).isEqualTo(100)
+            assertThat(ready.apkFile?.name).isEqualTo("update-v0.1.2-mvp.apk")
+            harness.store.clear()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `update check handles up-to-date and failure states`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val upToDate = createHarness(this, updateRepository = FakeUpdateRepository(null))
+            runCurrent()
+            assertThat(upToDate.viewModel.uiState.value.update.phase)
+                .isEqualTo(UpdatePhase.UP_TO_DATE)
+            upToDate.store.clear()
+
+            val failing = createHarness(
+                this,
+                updateRepository = FakeUpdateRepository(
+                    info = UpdateInfo("v0.1.2-mvp", "n", "https://example.test/a.apk", 1, null),
+                    failCheck = true,
+                ),
+            )
+            runCurrent()
+            val state = failing.viewModel.uiState.value.update
+            assertThat(state.phase).isEqualTo(UpdatePhase.FAILED)
+            assertThat(state.failure).isEqualTo(UpdateFailure.CHECK_FAILED)
+            assertThat(state.promptDismissed).isTrue()
+            failing.store.clear()
         } finally {
             Dispatchers.resetMain()
         }

@@ -45,6 +45,15 @@ stats.json     StatsV1(schemaVersion=1, lastRecordedSessionId="",
 
 `ReminderScheduler` 只在开关为开且通知权限已授予时入队唯一的 24 小时周期任务，初始延迟算到下一个本地设定时间。应用启动只做权限回收校对，不重排已开启的排程，避免每次打开 App 把提醒往后推。改时间或重新开启时用 `REPLACE` 重排。通知文案保持中性。
 
+## 应用更新（GitHub Releases）
+
+- 启动时由 `ToneBeatViewModel` 自动检查一次；设置页可手动重查。`GithubReleaseClient` 读取 `GET /repos/Smartloe/ToneBeat/releases?per_page=10`，跳过 draft 与没有 APK 的 Release，并包含 prerelease（MVP 走 prerelease 发布）。
+- 版本比较只取 `x.y.z` 数值，`v0.1.2-mvp > 0.1.1` 才提示；后缀不参与排序。
+- 下载到 `cache/updates/ToneBeat-<tag>.apk`，先写 `.part`，校验 `size` 与 Release 提供的 `sha256` digest 后原子改名；失败删除临时文件。
+- 安装通过 `FileProvider` 暴露缓存目录、`ACTION_VIEW` + `application/vnd.android.package-archive` 交给系统安装器；首次需要用户到系统设置允许“安装未知应用”。不会尝试静默安装或绕过系统确认。
+- 签名：Android 覆盖安装要求新旧 APK 证书一致，因此后续版本必须用同一签名密钥构建；换签名需用户卸载重装。
+- 隐私边界：网络仅用于更新检查与下载；DataStore 中的练习数据不上传，也不引入统计/广告/崩溃上报 SDK。
+
 ## 备选方案与代价
 
 - **Proto DataStore / Room**：结构更强/查询更强，但 MVP 只有两个小文档，JSON schema 版本足以覆盖，避免 protoc 构建链；若增加逐次历史再迁移 Room。
