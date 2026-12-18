@@ -18,10 +18,10 @@
 
    ```json
    {
-     "version": "0.1.4",
-     "tag": "v0.1.4-mvp",
+     "version": "0.1.5",
+     "tag": "v0.1.5-mvp",
      "notes": "### 更新内容\n- 修复...",
-     "apkUrl": "https://github.com/Smartloe/ToneBeat/releases/download/v0.1.4-mvp/ToneBeat-0.1.4-mvp-debug.apk",
+     "apkUrl": "https://github.com/Smartloe/ToneBeat/releases/download/v0.1.5-mvp/ToneBeat-0.1.5-mvp-debug.apk",
      "size": 12345678,
      "sha256": "<64位小写 SHA-256>"
    }

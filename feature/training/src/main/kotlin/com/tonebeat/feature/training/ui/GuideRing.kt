@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,12 +19,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -40,6 +38,9 @@ import com.tonebeat.rhythm.model.TrainingState
 import com.tonebeat.rhythm.time.MonotonicClock
 import kotlinx.coroutines.isActive
 
+private const val OPEN_SCALE = 0.94f
+private const val CLOSED_SCALE = 0.70f
+
 @Composable
 fun GuideRing(
     training: TrainingState,
@@ -50,6 +51,7 @@ fun GuideRing(
     val active = phase.isActive
     val reduceMotion = rememberReducedMotion()
     val progress = remember { mutableFloatStateOf(0f) }
+    val textScale = remember { mutableFloatStateOf(1f) }
     val remainingSeconds = remember {
         mutableIntStateOf(initialRemainingSeconds(training, clock))
     }
@@ -57,6 +59,7 @@ fun GuideRing(
     LaunchedEffect(phase, training.repIndex, training.phaseStartedAtMs, training.phaseEndsAtMs, active) {
         if (!active) {
             progress.floatValue = 0f
+            textScale.floatValue = 1f
             remainingSeconds.intValue = 0
             return@LaunchedEffect
         }
@@ -69,6 +72,10 @@ fun GuideRing(
                     .coerceIn(0f, 1f)
                 if (!reduceMotion) {
                     progress.floatValue = fraction
+                    val openness = opennessFor(phase, fraction, reduceMotion = false)
+                    val ratio = ((openness - CLOSED_SCALE) / (OPEN_SCALE - CLOSED_SCALE))
+                        .coerceIn(0f, 1f)
+                    textScale.floatValue = 0.94f + 0.06f * ratio
                 }
                 val seconds = ((training.phaseEndsAtMs - now + 999L) / 1000L)
                     .coerceAtLeast(0L)
@@ -113,55 +120,34 @@ fun GuideRing(
                 style = Stroke(width = 2.dp.toPx()),
             )
 
-            val openness = when (phase) {
-                TrainingPhase.CONTRACT ->
-                    if (reduceMotion) 0.72f else 0.94f + (0.58f - 0.94f) * fraction
+            val openness = opennessFor(phase, fraction, reduceMotion)
+            val orbRadius = maxRadius * openness
 
-                TrainingPhase.HOLD -> 0.58f
-                TrainingPhase.RELAX ->
-                    if (reduceMotion) 0.78f else 0.58f + (0.94f - 0.58f) * fraction
-
-                TrainingPhase.COMPLETE -> 0.94f
-                TrainingPhase.IDLE -> 0.90f
-            }
-            val tipRadius = maxRadius * openness
-            val centerRadius = maxRadius * 0.30f
-            val petalBase = centerRadius * 0.86f
-
-            // Chrysanthemum-like layers fold inward while contracting and
-            // open back up while relaxing.
-            drawChrysanthemumLayer(
-                center = center,
-                baseRadius = petalBase,
-                tipRadius = tipRadius,
-                color = phaseColor,
-                petals = 14,
-                rotationDegrees = 0f,
-                fillAlpha = 0.14f,
-                strokeAlpha = 0.38f,
-            )
-            val innerTip = petalBase + (tipRadius - petalBase) * 0.68f
-            drawChrysanthemumLayer(
-                center = center,
-                baseRadius = petalBase * 0.94f,
-                tipRadius = innerTip,
-                color = phaseColor,
-                petals = 10,
-                rotationDegrees = 18f,
-                fillAlpha = 0.20f,
-                strokeAlpha = 0.46f,
-            )
-
+            // Soft breathing orb: a calm glow with a crisp boundary ring.
             drawCircle(
-                color = surfaceColor.copy(alpha = 0.94f),
-                radius = centerRadius,
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        phaseColor.copy(alpha = 0.28f),
+                        phaseColor.copy(alpha = 0.10f),
+                        phaseColor.copy(alpha = 0.02f),
+                    ),
+                    center = center,
+                    radius = orbRadius,
+                ),
+                radius = orbRadius,
                 center = center,
             )
             drawCircle(
-                color = phaseColor.copy(alpha = 0.62f),
-                radius = centerRadius,
+                color = phaseColor.copy(alpha = 0.12f),
+                radius = (orbRadius * 1.14f).coerceAtMost(maxRadius),
                 center = center,
-                style = Stroke(width = 1.6.dp.toPx()),
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            drawCircle(
+                color = phaseColor.copy(alpha = 0.78f),
+                radius = orbRadius,
+                center = center,
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
             )
 
             if (active) {
@@ -180,12 +166,16 @@ fun GuideRing(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer {
+                scaleX = textScale.floatValue
+                scaleY = textScale.floatValue
+            },
         ) {
             Text(
                 text = phaseLabel,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = if (phase == TrainingPhase.IDLE) overlayColor.copy(alpha = 0.72f) else phaseColor,
+                color = phaseColor,
                 textAlign = TextAlign.Center,
             )
             if (active) {
@@ -199,47 +189,24 @@ fun GuideRing(
     }
 }
 
-private fun DrawScope.drawChrysanthemumLayer(
-    center: Offset,
-    baseRadius: Float,
-    tipRadius: Float,
-    color: Color,
-    petals: Int,
-    rotationDegrees: Float,
-    fillAlpha: Float,
-    strokeAlpha: Float,
-) {
-    val length = tipRadius - baseRadius
-    if (length <= 0.5f) return
-    val halfWidth = length * 0.28f
-    val stroke = Stroke(width = 1.1.dp.toPx())
-    val path = Path()
-    for (index in 0 until petals) {
-        val angle = rotationDegrees + index * 360f / petals
-        withTransform({ rotate(degrees = angle, pivot = center) }) {
-            path.reset()
-            path.moveTo(center.x, center.y - baseRadius)
-            path.cubicTo(
-                center.x + halfWidth,
-                center.y - baseRadius - length * 0.32f,
-                center.x + halfWidth * 0.72f,
-                center.y - tipRadius + length * 0.12f,
-                center.x,
-                center.y - tipRadius,
-            )
-            path.cubicTo(
-                center.x - halfWidth * 0.72f,
-                center.y - tipRadius + length * 0.12f,
-                center.x - halfWidth,
-                center.y - baseRadius - length * 0.32f,
-                center.x,
-                center.y - baseRadius,
-            )
-            path.close()
-            drawPath(path, color.copy(alpha = fillAlpha))
-            drawPath(path, color.copy(alpha = strokeAlpha), style = stroke)
-        }
+private fun opennessFor(
+    phase: TrainingPhase,
+    fraction: Float,
+    reduceMotion: Boolean,
+): Float = when (phase) {
+    TrainingPhase.CONTRACT -> when {
+        reduceMotion -> 0.82f
+        else -> OPEN_SCALE + (CLOSED_SCALE - OPEN_SCALE) * fraction
     }
+
+    TrainingPhase.HOLD -> CLOSED_SCALE
+    TrainingPhase.RELAX -> when {
+        reduceMotion -> 0.84f
+        else -> CLOSED_SCALE + (OPEN_SCALE - CLOSED_SCALE) * fraction
+    }
+
+    TrainingPhase.COMPLETE -> OPEN_SCALE
+    TrainingPhase.IDLE -> 0.88f
 }
 
 private fun initialRemainingSeconds(training: TrainingState, clock: MonotonicClock): Int {
