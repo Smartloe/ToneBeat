@@ -102,6 +102,7 @@ class TrainingSessionDriver(
                 if (closed) break
                 if (timedOut) {
                     val at = maxOf(deadline, clock.nowMs())
+                    lastEventAtMs = maxOf(lastEventAtMs, at)
                     val stamped = TrainingInput.AdvanceTo(at)
                     current = apply(current, stamped, at)
                     continue

@@ -136,6 +136,7 @@ class TrainingEngineTest {
         assertThat(transition.effects.filterIsInstance<TrainingEffect.Completed>()).hasSize(1)
         assertThat(transition.effects.filterIsInstance<TrainingEffect.PhaseCue>())
             .containsExactly(TrainingEffect.PhaseCue(TrainingPhase.RELAX))
+        assertThat(transition.effects.last()).isInstanceOf(TrainingEffect.Completed::class.java)
     }
 
     @Test

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.tonebeat.data.AppDataStores
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 class DailyReminderWorker(
@@ -16,6 +17,8 @@ class DailyReminderWorker(
             if (!settings.reminderEnabled) return Result.success()
             ToneBeatNotifications.showReminder(applicationContext)
             Result.success()
+        } catch (error: CancellationException) {
+            throw error
         } catch (_: Exception) {
             // Reminder delivery must never crash or spin retries indefinitely.
             Result.success()

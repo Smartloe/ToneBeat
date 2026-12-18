@@ -136,7 +136,13 @@ object TrainingEngine {
             }
         }
         val normalized = if (phaseCues > 1) {
-            effects.filterNot { it is TrainingEffect.PhaseCue } + effects.last { it is TrainingEffect.PhaseCue }
+            // Keep only the final phase cue, in its original position, so a
+            // jump straight past completion never fires a phase cue after the
+            // completion effect.
+            var seenCues = 0
+            effects.filterNot { effect ->
+                effect is TrainingEffect.PhaseCue && ++seenCues < phaseCues
+            }
         } else {
             effects
         }
