@@ -5,7 +5,9 @@ import java.io.File
 class GithubUpdateRepository(
     private val currentVersionName: String,
     private val cacheDir: File,
-    private val releaseSource: ReleaseSource = GithubReleaseClient(),
+    private val releaseSource: ReleaseSource = FallbackReleaseSource(
+        listOf(ManifestReleaseSource(), GithubReleaseClient()),
+    ),
     private val downloader: UpdateDownloader = ApkDownloader(),
 ) : UpdateRepository {
     override suspend fun checkForUpdate(): UpdateInfo? {

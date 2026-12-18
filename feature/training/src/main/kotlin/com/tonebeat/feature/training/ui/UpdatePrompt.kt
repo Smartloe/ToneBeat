@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -49,13 +52,14 @@ fun UpdatePrompt(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        val notes = info.notes.trim().take(1200)
+                        val notes = info.notes.trim().take(4000)
                         if (notes.isNotEmpty()) {
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                text = notes,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Spacer(Modifier.height(8.dp))
+                            MarkdownNotes(
+                                markdown = notes,
+                                modifier = Modifier
+                                    .heightIn(max = 250.dp)
+                                    .verticalScroll(rememberScrollState()),
                             )
                         }
                         Spacer(Modifier.height(12.dp))
