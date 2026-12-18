@@ -2,6 +2,7 @@ package com.tonebeat.feature.training.sensory
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.Build
 import android.os.VibrationAttributes
@@ -31,17 +32,22 @@ class PlatformSensoryFeedback(
     @Volatile
     private var soundEnabled: Boolean = false
 
+    @Volatile
+    private var sessionActive: Boolean = false
+
+    private var musicPlayer: MediaPlayer? = null
+
+    private val audioAttributes: AudioAttributes = AudioAttributes.Builder()
+        // Media usage keeps cues and music audible when system touch sounds are
+        // off; volume follows the phone's media volume. DND still applies.
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+
     private val loadedSamples = ConcurrentHashMap<Int, Int>()
     private val soundPool: SoundPool = SoundPool.Builder()
         .setMaxStreams(2)
-        .setAudioAttributes(
-            // Media usage keeps the cues audible when system touch sounds are
-            // off; volume follows the phone's media volume. DND still applies.
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build(),
-        )
+        .setAudioAttributes(audioAttributes)
         .build()
 
     init {
@@ -58,10 +64,45 @@ class PlatformSensoryFeedback(
     override fun configure(hapticsEnabled: Boolean, soundEnabled: Boolean) {
         this.hapticsEnabled = hapticsEnabled
         this.soundEnabled = soundEnabled
+        if (!soundEnabled) stopMusic() else startMusicIfAllowed()
+    }
+
+    override fun onSessionActiveChanged(active: Boolean) {
+        sessionActive = active
+        if (active) startMusicIfAllowed() else stopMusic()
     }
 
     override fun previewSound() {
         playSample(contractSound)
+    }
+
+    private fun startMusicIfAllowed() {
+        if (!soundEnabled || !sessionActive) return
+        val player = musicPlayer ?: runCatching {
+            MediaPlayer.create(appContext, R.raw.ambient_loop, audioAttributes, 0)
+        }.getOrNull()?.also { created ->
+            created.isLooping = true
+            created.setVolume(MUSIC_VOLUME, MUSIC_VOLUME)
+        }
+        if (player == null) return
+        musicPlayer = player
+        runCatching {
+            if (!player.isPlaying) {
+                player.seekTo(0)
+                player.start()
+            }
+        }
+    }
+
+    private fun stopMusic() {
+        musicPlayer?.let { player ->
+            runCatching {
+                if (player.isPlaying) {
+                    player.pause()
+                    player.seekTo(0)
+                }
+            }
+        }
     }
 
     override fun onPhaseCue(phase: TrainingPhase) {
@@ -101,6 +142,9 @@ class PlatformSensoryFeedback(
     }
 
     fun release() {
+        stopMusic()
+        musicPlayer?.release()
+        musicPlayer = null
         soundPool.release()
         loadedSamples.clear()
     }
@@ -153,6 +197,7 @@ class PlatformSensoryFeedback(
 
     companion object {
         private const val SOUND_VOLUME = 0.7f
+        private const val MUSIC_VOLUME = 0.55f
         private const val AMP_CONTRACT = 130
         private const val AMP_HOLD = 110
         private const val AMP_RELAX = 80

@@ -121,6 +121,7 @@ class ToneBeatViewModel(
     private var latestStats = StatsV1()
     private val reminderMutex = Mutex()
     private var pendingStart = false
+    private var sessionActive = false
 
     init {
         viewModelScope.launch {
@@ -155,6 +156,11 @@ class ToneBeatViewModel(
         }
         viewModelScope.launch {
             driver.state.collect { training ->
+                val activeNow = training.phase.isActive
+                if (activeNow != sessionActive) {
+                    sessionActive = activeNow
+                    sensory.onSessionActiveChanged(activeNow)
+                }
                 _uiState.update { it.copy(training = training) }
             }
         }

@@ -123,6 +123,7 @@ class ToneBeatViewModelTest {
         val cues = mutableListOf<TrainingPhase>()
         var completed = 0
         var previews = 0
+        val activeChanges = mutableListOf<Boolean>()
         var haptics = true
         var sound = false
 
@@ -133,6 +134,10 @@ class ToneBeatViewModelTest {
 
         override fun previewSound() {
             previews++
+        }
+
+        override fun onSessionActiveChanged(active: Boolean) {
+            activeChanges += active
         }
 
         override fun onPhaseCue(phase: TrainingPhase) {
@@ -265,6 +270,7 @@ class ToneBeatViewModelTest {
             assertThat(state.saveFailed).isFalse()
             assertThat(state.hasPendingSave).isFalse()
             assertThat(harness.sensory.completed).isEqualTo(1)
+            assertThat(harness.sensory.activeChanges).containsExactly(true, false).inOrder()
             assertThat(harness.sensory.cues.filter { it == TrainingPhase.CONTRACT }).hasSize(10)
             assertThat(harness.sensory.cues.filter { it == TrainingPhase.HOLD }).hasSize(10)
             assertThat(harness.sensory.cues.filter { it == TrainingPhase.RELAX }).hasSize(10)
@@ -298,6 +304,7 @@ class ToneBeatViewModelTest {
             assertThat(harness.viewModel.uiState.value.training.phase).isEqualTo(TrainingPhase.IDLE)
             assertThat(harness.sensory.cues).hasSize(effectsAtStop)
             assertThat(harness.sensory.completed).isEqualTo(0)
+            assertThat(harness.sensory.activeChanges).containsExactly(true, false).inOrder()
             assertThat((harness.statsStore as FakeDataStore).current).isEqualTo(StatsV1())
             harness.store.clear()
         } finally {

@@ -54,7 +54,7 @@
     <string name="settings_title">设置</string>
     <string name="settings_sound_section">声音</string>
     <string name="settings_haptics_title">震动</string>
-    <string name="settings_sound_title">提示音</string>
+    <string name="settings_sound_title">轻音乐与提示音</string>
     <string name="settings_reminder_section">提醒</string>
     <string name="settings_reminder_title">每日提醒</string>
     <string name="settings_reminder_time_label">时间</string>

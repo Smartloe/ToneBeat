@@ -10,4 +10,7 @@ interface SensoryFeedback {
     fun onPhaseCue(phase: TrainingPhase)
 
     fun onCompleted()
+
+    /** Called when the training phase enters/leaves an active state. */
+    fun onSessionActiveChanged(active: Boolean) = Unit
 }
