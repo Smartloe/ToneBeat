@@ -153,6 +153,41 @@ class UpdateTest {
     }
 
     @Test
+    fun `only GitHub https hosts are allowed and redirects are revalidated`() {
+        fun url(value: String) = java.net.URL(value)
+        assertThat(GithubUpdateHosts.isAllowed(url("https://api.github.com/repos/a/b/releases"))).isTrue()
+        assertThat(GithubUpdateHosts.isAllowed(url("https://github.com/a/b/releases/download/x.apk"))).isTrue()
+        assertThat(GithubUpdateHosts.isAllowed(url("https://objects.githubusercontent.com/x"))).isTrue()
+        assertThat(GithubUpdateHosts.isAllowed(url("https://release-assets.githubusercontent.com/x"))).isTrue()
+        assertThat(GithubUpdateHosts.isAllowed(url("http://github.com/x"))).isFalse()
+        assertThat(GithubUpdateHosts.isAllowed(url("https://evil.example/x.apk"))).isFalse()
+        assertThat(GithubUpdateHosts.isAllowed(url("https://github.com.evil.example/x.apk"))).isFalse()
+        assertThat(GithubUpdateHosts.isAllowed(url("https://evilgithubusercontent.com/x"))).isFalse()
+
+        val redirectOk = GithubUpdateHosts.resolveRedirect(
+            url("https://github.com/a/b/releases/download/x.apk"),
+            "https://release-assets.githubusercontent.com/asset",
+        )
+        assertThat(redirectOk.host).isEqualTo("release-assets.githubusercontent.com")
+
+        val downgrade = runCatching {
+            GithubUpdateHosts.resolveRedirect(
+                url("https://github.com/a/b/releases/download/x.apk"),
+                "http://release-assets.githubusercontent.com/asset",
+            )
+        }
+        assertThat(downgrade.exceptionOrNull()).isInstanceOf(java.io.IOException::class.java)
+
+        val foreign = runCatching {
+            GithubUpdateHosts.resolveRedirect(
+                url("https://github.com/a/b/releases/download/x.apk"),
+                "https://evil.example/asset.apk",
+            )
+        }
+        assertThat(foreign.exceptionOrNull()).isInstanceOf(java.io.IOException::class.java)
+    }
+
+    @Test
     fun `downloader rejects wrong size and non-https url`() = runBlocking {
         val bytes = byteArrayOf(1, 2, 3, 4)
         val wrongSize = ApkDownloader(FakeFetcher(bytes = bytes))
@@ -166,5 +201,11 @@ class UpdateTest {
             ApkDownloader(FakeFetcher()).download(notHttps, tempFolder.root) { }
         }
         assertThat(urlFailure.exceptionOrNull()).isInstanceOf(UpdateException::class.java)
+
+        val foreignHost = info(bytes = bytes).copy(apkUrl = "https://evil.example/a.apk")
+        val hostFailure = runCatching {
+            ApkDownloader(FakeFetcher()).download(foreignHost, tempFolder.root) { }
+        }
+        assertThat(hostFailure.exceptionOrNull()).isInstanceOf(UpdateException::class.java)
     }
 }

@@ -2,6 +2,7 @@ package com.tonebeat.data.update
 
 import java.io.File
 import java.io.IOException
+import java.net.URL
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,8 +15,10 @@ class ApkDownloader(
         directory: File,
         onProgress: (Int) -> Unit,
     ): File = withContext(Dispatchers.IO) {
-        if (!info.apkUrl.startsWith("https://", ignoreCase = true)) {
-            throw UpdateException("Update URL must use HTTPS")
+        try {
+            GithubUpdateHosts.requireAllowed(URL(info.apkUrl))
+        } catch (error: Exception) {
+            throw UpdateException("Update URL must be an allowed GitHub HTTPS URL", error)
         }
         directory.mkdirs()
         val safeTag = info.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")

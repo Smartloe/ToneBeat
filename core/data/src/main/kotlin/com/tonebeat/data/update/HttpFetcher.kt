@@ -68,7 +68,7 @@ class UrlConnectionHttpFetcher : HttpFetcher {
     }
 
     private fun openFollowing(url: String, headers: Map<String, String>): HttpURLConnection {
-        var current = URL(url)
+        var current = GithubUpdateHosts.requireAllowed(URL(url))
         for (attempt in 0 until MAX_REDIRECTS) {
             val connection = (current.openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
@@ -83,7 +83,7 @@ class UrlConnectionHttpFetcher : HttpFetcher {
                 val location = connection.getHeaderField("Location")
                 connection.disconnect()
                 if (location.isNullOrBlank()) throw IOException("Redirect without Location")
-                current = URL(current, location)
+                current = GithubUpdateHosts.resolveRedirect(current, location)
                 continue
             }
             if (code !in 200..299) {
