@@ -38,6 +38,7 @@ import com.tonebeat.feature.training.ToneBeatViewModel
 import com.tonebeat.feature.training.ui.SettingsScreen
 import com.tonebeat.feature.training.ui.StatsScreen
 import com.tonebeat.feature.training.ui.TrainingScreen
+import com.tonebeat.feature.training.ui.UpdatePrompt
 import com.tonebeat.rhythm.time.MonotonicClock
 
 class MainActivity : ComponentActivity() {
@@ -176,8 +177,21 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
                     onSoundEnabledChange = viewModel::setSoundEnabled,
                     onReminderEnabledChange = viewModel::setReminderEnabled,
                     onReminderTimeChange = viewModel::setReminderTime,
+                    onCheckForUpdate = viewModel::checkForUpdate,
+                    onShowUpdatePrompt = viewModel::showUpdatePrompt,
                 )
             }
         }
+    }
+
+    // Never let an update dialog steal window focus during an active session;
+    // focus loss intentionally cancels training.
+    if (!uiState.training.phase.isActive) {
+        UpdatePrompt(
+            update = uiState.update,
+            appVersionName = uiState.appVersionName,
+            onDownload = viewModel::downloadUpdate,
+            onDismiss = viewModel::dismissUpdatePrompt,
+        )
     }
 }

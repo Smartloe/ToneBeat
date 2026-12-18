@@ -11,6 +11,8 @@ import com.tonebeat.data.schema.StatsSummary
 import com.tonebeat.data.settings.SettingsRepository
 import com.tonebeat.data.stats.StatsRepository
 import com.tonebeat.data.stats.summarize
+import com.tonebeat.data.update.UpdateInfo
+import com.tonebeat.data.update.UpdateRepository
 import com.tonebeat.feature.training.sensory.ConfigurableSensoryFeedback
 import com.tonebeat.feature.training.sensory.PlatformSensoryFeedback
 import com.tonebeat.rhythm.model.PresetId
@@ -20,6 +22,7 @@ import com.tonebeat.rhythm.model.TrainingState
 import com.tonebeat.rhythm.sensory.SensoryFeedback
 import com.tonebeat.rhythm.session.TrainingSessionDriver
 import com.tonebeat.rhythm.time.MonotonicClock
+import java.io.File
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -39,10 +42,37 @@ enum class ReminderNotice {
     UPDATE_FAILED,
 }
 
+enum class UpdatePhase {
+    IDLE,
+    CHECKING,
+    UP_TO_DATE,
+    AVAILABLE,
+    DOWNLOADING,
+    READY_TO_INSTALL,
+    FAILED,
+}
+
+enum class UpdateFailure {
+    NONE,
+    CHECK_FAILED,
+    DOWNLOAD_FAILED,
+}
+
+data class UpdateUiState(
+    val phase: UpdatePhase = UpdatePhase.IDLE,
+    val info: UpdateInfo? = null,
+    val progress: Int = 0,
+    val apkFile: File? = null,
+    val promptDismissed: Boolean = false,
+    val failure: UpdateFailure = UpdateFailure.NONE,
+)
+
 data class ToneBeatUiState(
     val training: TrainingState = TrainingState(),
     val settingsLoaded: Boolean = false,
     val selectedPresetId: PresetId = PresetId.BEGINNER,
+    val appVersionName: String = "0.1.0",
+    val update: UpdateUiState = UpdateUiState(),
     val settings: SettingsV1 = SettingsV1(),
     val stats: StatsSummary = StatsSummary(
         todaySessions = 0,
@@ -67,11 +97,16 @@ class ToneBeatViewModel(
     private val reminderScheduler: ReminderScheduler,
     clock: MonotonicClock,
     private val sensory: SensoryFeedback,
+    private val updateRepository: UpdateRepository? = null,
+    private val appVersionName: String = "0.1.0",
     private val newSessionId: () -> String = { UUID.randomUUID().toString() },
     private val today: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
-        ToneBeatUiState(stats = StatsV1().summarize(today())),
+        ToneBeatUiState(
+            appVersionName = appVersionName,
+            stats = StatsV1().summarize(today()),
+        ),
     )
     val uiState: StateFlow<ToneBeatUiState> = _uiState.asStateFlow()
 
@@ -86,6 +121,7 @@ class ToneBeatViewModel(
     private var isSaving = false
     private var latestStats = StatsV1()
     private val reminderMutex = Mutex()
+    private var pendingStart = false
 
     init {
         viewModelScope.launch {
@@ -94,6 +130,7 @@ class ToneBeatViewModel(
                     hapticsEnabled = settings.hapticsEnabled,
                     soundEnabled = settings.soundEnabled,
                 )
+                val wasLoaded = _uiState.value.settingsLoaded
                 _uiState.update { current ->
                     if (current.settingsLoaded) {
                         current.copy(settings = settings)
@@ -104,6 +141,10 @@ class ToneBeatViewModel(
                             selectedPresetId = PresetId.fromKey(settings.presetId),
                         )
                     }
+                }
+                if (!wasLoaded && pendingStart) {
+                    pendingStart = false
+                    driver.start(_uiState.value.selectedPreset)
                 }
             }
         }
@@ -119,6 +160,9 @@ class ToneBeatViewModel(
             }
         }
         onAppForeground()
+        if (updateRepository != null) {
+            checkForUpdate()
+        }
     }
 
     fun selectPreset(id: PresetId) {
@@ -130,9 +174,14 @@ class ToneBeatViewModel(
 
     fun startTraining() {
         val current = _uiState.value
-        // Never start with placeholder defaults while saved settings are still
-        // loading from disk; a saved non-default preset must win.
-        if (!current.settingsLoaded || current.training.phase.isActive) return
+        if (current.training.phase.isActive) return
+        if (!current.settingsLoaded) {
+            // A tap during the brief disk read is remembered instead of being
+            // dropped, then starts with the saved preset once it arrives.
+            pendingStart = true
+            return
+        }
+        pendingStart = false
         driver.start(current.selectedPreset)
     }
 
@@ -142,11 +191,120 @@ class ToneBeatViewModel(
 
     fun onPointerCancel() = driver.pointerCancel()
 
-    fun cancelTraining() = driver.cancelSession()
+    fun cancelTraining() {
+        pendingStart = false
+        driver.cancelSession()
+    }
 
     fun onHostStop() {
+        pendingStart = false
         if (_uiState.value.training.phase.isActive) {
             driver.cancelSession()
+        }
+    }
+
+    fun checkForUpdate() {
+        val repository = updateRepository ?: return
+        val phase = _uiState.value.update.phase
+        if (phase == UpdatePhase.CHECKING || phase == UpdatePhase.DOWNLOADING) return
+        _uiState.update {
+            it.copy(
+                update = it.update.copy(
+                    phase = UpdatePhase.CHECKING,
+                    failure = UpdateFailure.NONE,
+                    apkFile = null,
+                    promptDismissed = false,
+                ),
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val info = repository.checkForUpdate()
+                _uiState.update { current ->
+                    current.copy(
+                        update = if (info != null) {
+                            UpdateUiState(phase = UpdatePhase.AVAILABLE, info = info)
+                        } else {
+                            UpdateUiState(phase = UpdatePhase.UP_TO_DATE)
+                        },
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _uiState.update { current ->
+                    current.copy(
+                        update = current.update.copy(
+                            phase = UpdatePhase.FAILED,
+                            failure = UpdateFailure.CHECK_FAILED,
+                            promptDismissed = true,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun downloadUpdate() {
+        val repository = updateRepository ?: return
+        val info = _uiState.value.update.info ?: return
+        if (_uiState.value.update.phase == UpdatePhase.DOWNLOADING) return
+        _uiState.update {
+            it.copy(
+                update = it.update.copy(
+                    phase = UpdatePhase.DOWNLOADING,
+                    progress = 0,
+                    failure = UpdateFailure.NONE,
+                ),
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val file = repository.downloadUpdate(info) { progress ->
+                    _uiState.update { current ->
+                        current.copy(
+                            update = current.update.copy(progress = progress.coerceIn(0, 100)),
+                        )
+                    }
+                }
+                _uiState.update { current ->
+                    current.copy(
+                        update = current.update.copy(
+                            phase = UpdatePhase.READY_TO_INSTALL,
+                            progress = 100,
+                            apkFile = file,
+                            promptDismissed = false,
+                        ),
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _uiState.update { current ->
+                    current.copy(
+                        update = current.update.copy(
+                            phase = UpdatePhase.FAILED,
+                            failure = UpdateFailure.DOWNLOAD_FAILED,
+                            promptDismissed = true,
+                            apkFile = null,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissUpdatePrompt() {
+        if (_uiState.value.update.phase == UpdatePhase.DOWNLOADING) return
+        _uiState.update { it.copy(update = it.update.copy(promptDismissed = true)) }
+    }
+
+    fun showUpdatePrompt() {
+        val phase = _uiState.value.update.phase
+        if (phase == UpdatePhase.AVAILABLE || phase == UpdatePhase.READY_TO_INSTALL) {
+            _uiState.update { it.copy(update = it.update.copy(promptDismissed = false)) }
+        } else {
+            checkForUpdate()
         }
     }
 

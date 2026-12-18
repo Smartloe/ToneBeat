@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -149,87 +150,107 @@ private fun IdleContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             lineHeight = 24.sp,
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            PresetChoice(
+                title = stringResource(R.string.preset_beginner),
+                timing = stringResource(
+                    R.string.preset_short_timing_format,
+                    (TrainingPreset.Beginner.contractMs / 1000L).toInt(),
+                    (TrainingPreset.Beginner.holdMs / 1000L).toInt(),
+                    (TrainingPreset.Beginner.relaxMs / 1000L).toInt(),
+                ),
+                selected = selected == PresetId.BEGINNER,
+                enabled = uiState.settingsLoaded,
+                onClick = { onSelectPreset(PresetId.BEGINNER) },
+                modifier = Modifier.weight(1f),
+            )
+            PresetChoice(
+                title = stringResource(R.string.preset_advanced),
+                timing = stringResource(
+                    R.string.preset_short_timing_format,
+                    (TrainingPreset.Advanced.contractMs / 1000L).toInt(),
+                    (TrainingPreset.Advanced.holdMs / 1000L).toInt(),
+                    (TrainingPreset.Advanced.relaxMs / 1000L).toInt(),
+                ),
+                selected = selected == PresetId.ADVANCED,
+                enabled = uiState.settingsLoaded,
+                onClick = { onSelectPreset(PresetId.ADVANCED) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(
+                if (preset.id == PresetId.BEGINNER) {
+                    R.string.preset_beginner_hint
+                } else {
+                    R.string.preset_advanced_hint
+                },
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(14.dp))
+
+        val heroShape = RoundedCornerShape(36.dp)
         Surface(
-            shape = RoundedCornerShape(36.dp),
+            shape = heroShape,
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(heroShape)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.start_session),
+                    onClick = onStart,
+                ),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 GuideRing(
                     training = TrainingState(),
                     clock = clock,
                     modifier = Modifier
-                        .fillMaxWidth(0.68f)
+                        .fillMaxWidth(0.56f)
                         .aspectRatio(1f),
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = stringResource(presetTitleRes(preset.id)),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = phaseColor(TrainingPhase.CONTRACT).copy(alpha = 0.9f),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = timingDescription(preset),
+                    text = stringResource(R.string.idle_tap_to_start),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = onStart,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.start_session),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
-        }
-
-        Spacer(Modifier.height(18.dp))
-        Text(
-            text = stringResource(R.string.home_kicker),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0f),
-        )
-
-        PresetOption(
-            title = stringResource(R.string.preset_beginner),
-            subtitle = stringResource(R.string.preset_beginner_hint),
-            timing = timingDescription(TrainingPreset.Beginner),
-            selected = selected == PresetId.BEGINNER,
-            enabled = uiState.settingsLoaded,
-            onClick = { onSelectPreset(PresetId.BEGINNER) },
-        )
-        Spacer(Modifier.height(10.dp))
-        PresetOption(
-            title = stringResource(R.string.preset_advanced),
-            subtitle = stringResource(R.string.preset_advanced_hint),
-            timing = timingDescription(TrainingPreset.Advanced),
-            selected = selected == PresetId.ADVANCED,
-            enabled = uiState.settingsLoaded,
-            onClick = { onSelectPreset(PresetId.ADVANCED) },
-        )
-
-        Spacer(Modifier.height(20.dp))
-        Button(
-            onClick = onStart,
-            enabled = uiState.settingsLoaded,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(20.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-        ) {
-            Text(
-                text = stringResource(R.string.start_session),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
         }
         Spacer(Modifier.height(12.dp))
         Text(
@@ -250,15 +271,15 @@ private fun IdleContent(
 }
 
 @Composable
-private fun PresetOption(
+private fun PresetChoice(
     title: String,
-    subtitle: String,
     timing: String,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(22.dp)
     val container = if (selected) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
@@ -270,8 +291,7 @@ private fun PresetOption(
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .clip(shape)
             .background(container)
             .border(BorderStroke(1.dp, borderColor), shape)
@@ -281,25 +301,17 @@ private fun PresetOption(
                 onClick = onClick,
                 role = Role.RadioButton,
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(start = 4.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = null, enabled = enabled)
-        Spacer(Modifier.size(8.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(4.dp))
             Text(
                 text = timing,
                 style = MaterialTheme.typography.labelMedium,
@@ -562,15 +574,6 @@ private fun Modifier.followPointer(
         }
     }
 }
-
-@Composable
-private fun timingDescription(preset: TrainingPreset): String = stringResource(
-    R.string.preset_timing_format,
-    (preset.contractMs / 1000L).toInt(),
-    (preset.holdMs / 1000L).toInt(),
-    (preset.relaxMs / 1000L).toInt(),
-    preset.reps,
-)
 
 private fun presetTitleRes(id: PresetId): Int = when (id) {
     PresetId.BEGINNER -> R.string.preset_beginner

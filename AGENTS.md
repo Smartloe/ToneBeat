@@ -35,12 +35,21 @@ Dependency direction: `:app -> :feature:training -> :core:data`, and
 
 ## Hard constraints
 
-- Data stays on device. Do not add `INTERNET`, `ACCESS_NETWORK_STATE` usage,
-  cloud sync, analytics, ads, crash reporting, or remote config.
+- Practice data, settings and stats stay on device. Never upload them. Network
+  access is allowed only for app updates: `api.github.com` to list releases and
+  `github.com` / `objects.githubusercontent.com` to download the APK asset.
+  Do not add cloud sync, accounts, analytics, ads, crash reporting, remote
+  config, or arbitrary download hosts. Update URLs must be HTTPS.
 - Do not re-enable Android auto backup or device-transfer backup.
-- Keep permissions minimal: `VIBRATE` and `POST_NOTIFICATIONS` only (plus
-  whatever WorkManager merges, which must be reviewed). Never add exact-alarm
-  or foreground-service permissions for reminders.
+- Permissions are limited to `VIBRATE`, `POST_NOTIFICATIONS`,
+  `INTERNET` (updates only), `REQUEST_INSTALL_PACKAGES` (hand APK to the system
+  installer), and WorkManager's merged `WAKE_LOCK` /
+  `RECEIVE_BOOT_COMPLETED` / `ACCESS_NETWORK_STATE`. Remove any unwanted merged
+  permission explicitly. Never add exact-alarm or foreground-service
+  permissions for reminders.
+- Never attempt silent installation or bypass the system installer. Verify
+  downloaded APK size and SHA-256 when the release provides a digest, and only
+  expose the app's private update cache through FileProvider.
 - No medical or efficacy claims in UI strings, notifications, or store copy.
 - Timing authority lives in `TrainingEngine` / `TrainingSessionDriver` with a
   monotonic clock. UI animation must not decide phase transitions or outcomes.
@@ -60,7 +69,11 @@ Treat these as blocking:
 - crash / ANR / leaked coroutine or timer / stuck pointer-down state;
 - wrong phase boundary, wrong compliant/missed judgement, duplicate or missing
   completion, duplicate stats;
-- data loss, schema downgrade overwrite, backup/network/privacy regression;
+- data loss, schema downgrade overwrite, backup/network/privacy regression
+  (including uploads of practice data or non-update network calls);
+- updater accepting non-HTTPS or arbitrary URLs, skipping size/digest checks,
+  exposing files outside the update cache, or trying to install without the
+  system confirmation flow;
 - missing tests on the above;
 - red CI or lint errors.
 

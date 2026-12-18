@@ -19,7 +19,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -42,6 +44,9 @@ import com.tonebeat.data.reminder.NotificationPermission
 import com.tonebeat.feature.training.R
 import com.tonebeat.feature.training.ReminderNotice
 import com.tonebeat.feature.training.ToneBeatUiState
+import com.tonebeat.feature.training.UpdateFailure
+import com.tonebeat.feature.training.UpdatePhase
+import com.tonebeat.feature.training.UpdateUiState
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,6 +57,8 @@ fun SettingsScreen(
     onSoundEnabledChange: (Boolean) -> Unit,
     onReminderEnabledChange: (Boolean) -> Unit,
     onReminderTimeChange: (Int) -> Unit,
+    onCheckForUpdate: () -> Unit,
+    onShowUpdatePrompt: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -174,6 +181,16 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(14.dp))
+        SectionCard(title = stringResource(R.string.settings_update_section)) {
+            UpdateSection(
+                update = uiState.update,
+                appVersionName = uiState.appVersionName,
+                onCheckForUpdate = onCheckForUpdate,
+                onShowUpdatePrompt = onShowUpdatePrompt,
+            )
+        }
+
+        Spacer(Modifier.height(14.dp))
         SectionCard(title = stringResource(R.string.settings_about_section)) {
             Text(
                 text = stringResource(R.string.settings_disclaimer),
@@ -189,7 +206,7 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = stringResource(R.string.settings_version),
+                text = stringResource(R.string.settings_version_format, uiState.appVersionName),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
             )
@@ -324,6 +341,83 @@ private fun ReminderNoticeContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun UpdateSection(
+    update: UpdateUiState,
+    appVersionName: String,
+    onCheckForUpdate: () -> Unit,
+    onShowUpdatePrompt: () -> Unit,
+) {
+    val phase = update.phase
+    val status = when (phase) {
+        UpdatePhase.IDLE -> stringResource(R.string.settings_update_idle)
+        UpdatePhase.CHECKING -> stringResource(R.string.settings_update_checking)
+        UpdatePhase.UP_TO_DATE -> stringResource(
+            R.string.settings_update_up_to_date_format,
+            appVersionName,
+        )
+        UpdatePhase.AVAILABLE -> stringResource(
+            R.string.settings_update_available_format,
+            update.info?.tagName.orEmpty(),
+        )
+        UpdatePhase.DOWNLOADING -> stringResource(
+            R.string.settings_update_downloading_format,
+            update.progress,
+        )
+        UpdatePhase.READY_TO_INSTALL -> stringResource(
+            R.string.settings_update_ready_format,
+            update.info?.tagName.orEmpty(),
+        )
+        UpdatePhase.FAILED -> stringResource(
+            if (update.failure == UpdateFailure.DOWNLOAD_FAILED) {
+                R.string.settings_update_download_failed
+            } else {
+                R.string.settings_update_check_failed
+            },
+        )
+    }
+    Text(
+        text = status,
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (phase == UpdatePhase.FAILED) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+    )
+    if (phase == UpdatePhase.DOWNLOADING) {
+        Spacer(Modifier.height(10.dp))
+        LinearProgressIndicator(
+            progress = { update.progress.coerceIn(0, 100) / 100f },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    Spacer(Modifier.height(12.dp))
+    val canShowPrompt = phase == UpdatePhase.AVAILABLE || phase == UpdatePhase.READY_TO_INSTALL
+    val busy = phase == UpdatePhase.CHECKING || phase == UpdatePhase.DOWNLOADING
+    OutlinedButton(
+        onClick = {
+            if (canShowPrompt) onShowUpdatePrompt() else onCheckForUpdate()
+        },
+        enabled = !busy,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Text(
+            text = stringResource(
+                when {
+                    phase == UpdatePhase.AVAILABLE -> R.string.update_view
+                    phase == UpdatePhase.READY_TO_INSTALL -> R.string.update_install
+                    busy -> R.string.update_please_wait
+                    else -> R.string.update_check
+                },
+            ),
+        )
     }
 }
 
