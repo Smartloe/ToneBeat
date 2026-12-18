@@ -313,7 +313,12 @@ class ToneBeatViewModel(
     }
 
     fun setSoundEnabled(enabled: Boolean) {
-        launchSettingsWrite { settingsRepository.setSoundEnabled(enabled) }
+        launchSettingsWrite {
+            settingsRepository.setSoundEnabled(enabled)
+            if (enabled) {
+                (sensory as? ConfigurableSensoryFeedback)?.previewSound()
+            }
+        }
     }
 
     fun setReminderEnabled(enabled: Boolean) {

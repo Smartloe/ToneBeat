@@ -35,9 +35,11 @@ class PlatformSensoryFeedback(
     private val soundPool: SoundPool = SoundPool.Builder()
         .setMaxStreams(2)
         .setAudioAttributes(
+            // Media usage keeps the cues audible when system touch sounds are
+            // off; volume follows the phone's media volume. DND still applies.
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build(),
         )
         .build()
@@ -56,6 +58,10 @@ class PlatformSensoryFeedback(
     override fun configure(hapticsEnabled: Boolean, soundEnabled: Boolean) {
         this.hapticsEnabled = hapticsEnabled
         this.soundEnabled = soundEnabled
+    }
+
+    override fun previewSound() {
+        playSample(contractSound)
     }
 
     override fun onPhaseCue(phase: TrainingPhase) {
@@ -102,7 +108,12 @@ class PlatformSensoryFeedback(
     private fun load(resId: Int): Int = soundPool.load(appContext, resId, 1)
 
     private fun play(sampleId: Int) {
-        if (!soundEnabled || !loadedSamples.containsKey(sampleId)) return
+        if (!soundEnabled) return
+        playSample(sampleId)
+    }
+
+    private fun playSample(sampleId: Int) {
+        if (!loadedSamples.containsKey(sampleId)) return
         runCatching {
             soundPool.play(sampleId, SOUND_VOLUME, SOUND_VOLUME, 1, 0, 1f)
         }
@@ -141,7 +152,7 @@ class PlatformSensoryFeedback(
         runCatching { vibrator?.hasAmplitudeControl() == true }.getOrDefault(false)
 
     companion object {
-        private const val SOUND_VOLUME = 0.45f
+        private const val SOUND_VOLUME = 0.7f
         private const val AMP_CONTRACT = 130
         private const val AMP_HOLD = 110
         private const val AMP_RELAX = 80

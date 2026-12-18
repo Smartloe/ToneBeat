@@ -122,12 +122,17 @@ class ToneBeatViewModelTest {
     private class FakeSensory : ConfigurableSensoryFeedback {
         val cues = mutableListOf<TrainingPhase>()
         var completed = 0
+        var previews = 0
         var haptics = true
         var sound = false
 
         override fun configure(hapticsEnabled: Boolean, soundEnabled: Boolean) {
             haptics = hapticsEnabled
             sound = soundEnabled
+        }
+
+        override fun previewSound() {
+            previews++
         }
 
         override fun onPhaseCue(phase: TrainingPhase) {
@@ -314,6 +319,7 @@ class ToneBeatViewModelTest {
             runCurrent()
             assertThat(harness.sensory.haptics).isFalse()
             assertThat(harness.sensory.sound).isTrue()
+            assertThat(harness.sensory.previews).isEqualTo(1)
 
             harness.viewModel.selectPreset(PresetId.ADVANCED)
             runCurrent()
