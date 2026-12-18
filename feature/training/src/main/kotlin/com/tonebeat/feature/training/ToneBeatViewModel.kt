@@ -159,7 +159,7 @@ class ToneBeatViewModel(
                 val activeNow = training.phase.isActive
                 if (activeNow != sessionActive) {
                     sessionActive = activeNow
-                    sensory.onSessionActiveChanged(activeNow)
+                    sensory.onSessionActiveChanged(activeNow, training.preset)
                 }
                 _uiState.update { it.copy(training = training) }
             }

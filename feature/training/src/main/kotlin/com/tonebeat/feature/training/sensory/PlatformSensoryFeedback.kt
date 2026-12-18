@@ -10,7 +10,9 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import com.tonebeat.feature.training.R
+import com.tonebeat.rhythm.model.PresetId
 import com.tonebeat.rhythm.model.TrainingPhase
+import com.tonebeat.rhythm.model.TrainingPreset
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -36,6 +38,10 @@ class PlatformSensoryFeedback(
     private var sessionActive: Boolean = false
 
     private var musicPlayer: MediaPlayer? = null
+    private var musicResId: Int = 0
+
+    @Volatile
+    private var currentPresetId: PresetId = PresetId.BEGINNER
 
     private val audioAttributes: AudioAttributes = AudioAttributes.Builder()
         // Media usage keeps cues and music audible when system touch sounds are
@@ -67,7 +73,8 @@ class PlatformSensoryFeedback(
         if (!soundEnabled) stopMusic() else startMusicIfAllowed()
     }
 
-    override fun onSessionActiveChanged(active: Boolean) {
+    override fun onSessionActiveChanged(active: Boolean, preset: TrainingPreset?) {
+        if (preset != null) currentPresetId = preset.id
         sessionActive = active
         if (active) startMusicIfAllowed() else stopMusic()
     }
@@ -78,18 +85,30 @@ class PlatformSensoryFeedback(
 
     private fun startMusicIfAllowed() {
         if (!soundEnabled || !sessionActive) return
-        val player = musicPlayer ?: runCatching {
-            MediaPlayer.create(appContext, R.raw.ambient_loop, audioAttributes, 0)
+        val desired = when (currentPresetId) {
+            PresetId.ADVANCED -> R.raw.music_advanced
+            PresetId.BEGINNER -> R.raw.music_beginner
+        }
+        var player = musicPlayer
+        if (player != null && musicResId != desired) {
+            stopMusic()
+            player.release()
+            musicPlayer = null
+            player = null
+        }
+        val activePlayer = player ?: runCatching {
+            MediaPlayer.create(appContext, desired, audioAttributes, 0)
         }.getOrNull()?.also { created ->
             created.isLooping = true
             created.setVolume(MUSIC_VOLUME, MUSIC_VOLUME)
+            musicResId = desired
+            musicPlayer = created
         }
-        if (player == null) return
-        musicPlayer = player
+        if (activePlayer == null) return
         runCatching {
-            if (!player.isPlaying) {
-                player.seekTo(0)
-                player.start()
+            if (!activePlayer.isPlaying) {
+                activePlayer.seekTo(0)
+                activePlayer.start()
             }
         }
     }
