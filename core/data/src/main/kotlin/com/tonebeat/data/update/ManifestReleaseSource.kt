@@ -47,17 +47,21 @@ class ManifestReleaseSource(
         if (!apkUrl.startsWith("https://", ignoreCase = true)) {
             throw UpdateException("Update manifest apkUrl must use HTTPS")
         }
-        val sha = manifest.sha256
-            ?.trim()
-            ?.lowercase()
-            ?.takeIf { it.length == 64 }
+        val rawSha = manifest.sha256?.trim().orEmpty()
+        if (!SHA256_HEX.matches(rawSha)) {
+            throw UpdateException("Update manifest sha256 is missing or invalid")
+        }
         UpdateInfo(
             tagName = tag,
             notes = manifest.notes,
             apkUrl = apkUrl,
             sizeBytes = manifest.size.coerceAtLeast(0L),
-            sha256 = sha,
+            sha256 = rawSha.lowercase(),
         )
+    }
+
+    companion object {
+        private val SHA256_HEX = Regex("^[0-9a-fA-F]{64}$")
     }
 }
 

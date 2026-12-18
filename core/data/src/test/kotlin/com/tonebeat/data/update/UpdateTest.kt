@@ -227,9 +227,10 @@ class UpdateTest {
 
     @Test
     fun `manifest source falls back to version when tag is absent and rejects bad urls`() = runBlocking {
+        val validSha = "ab".repeat(32)
         val ok = ManifestReleaseSource(
             FakeFetcher(
-                text = """{"version":"v0.2.0","tag":"","apkUrl":"https://github.com/x/y.apk"}""",
+                text = """{"version":"v0.2.0","tag":"","apkUrl":"https://github.com/x/y.apk","sha256":"$validSha"}""",
             ),
         ).fetchLatest()
         assertThat(ok?.tagName).isEqualTo("v0.2.0")
@@ -237,7 +238,7 @@ class UpdateTest {
         val insecure = runCatching {
             ManifestReleaseSource(
                 FakeFetcher(
-                    text = """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"http://github.com/x/y.apk"}""",
+                    text = """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"http://github.com/x/y.apk","sha256":"$validSha"}""",
                 ),
             ).fetchLatest()
         }
@@ -247,6 +248,20 @@ class UpdateTest {
             ManifestReleaseSource(FakeFetcher(text = "not-json")).fetchLatest()
         }
         assertThat(invalid.exceptionOrNull()).isInstanceOf(UpdateException::class.java)
+    }
+
+    @Test
+    fun `manifest source rejects missing or malformed sha256`() = runBlocking {
+        listOf(
+            """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"https://github.com/x/y.apk","size":10}""",
+            """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"https://github.com/x/y.apk","size":10,"sha256":"abc"}""",
+            """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"https://github.com/x/y.apk","size":10,"sha256":"${"z".repeat(64)}"}""",
+        ).forEach { json ->
+            val failure = runCatching {
+                ManifestReleaseSource(FakeFetcher(text = json)).fetchLatest()
+            }
+            assertThat(failure.exceptionOrNull()).isInstanceOf(UpdateException::class.java)
+        }
     }
 
     @Test
