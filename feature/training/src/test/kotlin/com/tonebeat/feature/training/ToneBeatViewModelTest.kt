@@ -25,6 +25,7 @@ import java.time.ZonedDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -65,6 +66,18 @@ class ToneBeatViewModelTest {
         }
 
         val current: T get() = delegate.current
+    }
+
+    private class DeferredSettingsStore : DataStore<SettingsV1> {
+        private val state = MutableSharedFlow<SettingsV1>(replay = 1, extraBufferCapacity = 1)
+        override val data: Flow<SettingsV1> = state
+
+        override suspend fun updateData(transform: suspend (t: SettingsV1) -> SettingsV1): SettingsV1 =
+            error("not used in this test")
+
+        fun publish(value: SettingsV1) {
+            state.tryEmit(value)
+        }
     }
 
     private class FakeGateway : ReminderWorkGateway {
@@ -182,6 +195,37 @@ class ToneBeatViewModelTest {
             assertThat(state.stats.lastSevenDays).hasSize(7)
             assertThat(state.stats.todaySessions).isEqualTo(0)
             assertThat(state.stats.currentStreak).isEqualTo(0)
+            harness.store.clear()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `start is blocked until saved preset loads`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val settings = DeferredSettingsStore()
+            val harness = createHarness(this, settingsStore = settings)
+            runCurrent()
+            assertThat(harness.viewModel.uiState.value.settingsLoaded).isFalse()
+
+            harness.viewModel.startTraining()
+            runCurrent()
+            assertThat(harness.viewModel.uiState.value.training.phase).isEqualTo(TrainingPhase.IDLE)
+
+            settings.publish(SettingsV1(presetId = "advanced"))
+            runCurrent()
+            val loaded = harness.viewModel.uiState.value
+            assertThat(loaded.settingsLoaded).isTrue()
+            assertThat(loaded.selectedPresetId).isEqualTo(PresetId.ADVANCED)
+
+            harness.viewModel.startTraining()
+            runCurrent()
+            assertThat(harness.viewModel.uiState.value.training.preset)
+                .isEqualTo(TrainingPreset.Advanced)
+            harness.viewModel.cancelTraining()
+            runCurrent()
             harness.store.clear()
         } finally {
             Dispatchers.resetMain()

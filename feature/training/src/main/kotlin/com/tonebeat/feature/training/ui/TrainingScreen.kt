@@ -213,6 +213,7 @@ private fun IdleContent(
         Spacer(Modifier.height(20.dp))
         Button(
             onClick = onStart,
+            enabled = uiState.settingsLoaded,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),

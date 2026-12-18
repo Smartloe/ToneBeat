@@ -41,6 +41,8 @@ enum class ReminderNotice {
 
 data class ToneBeatUiState(
     val training: TrainingState = TrainingState(),
+    val settingsLoaded: Boolean = false,
+    val selectedPresetId: PresetId = PresetId.BEGINNER,
     val settings: SettingsV1 = SettingsV1(),
     val stats: StatsSummary = StatsSummary(
         todaySessions = 0,
@@ -55,9 +57,6 @@ data class ToneBeatUiState(
     val reminderNotice: ReminderNotice = ReminderNotice.NONE,
     val settingsWriteFailed: Boolean = false,
 ) {
-    val selectedPresetId: PresetId
-        get() = PresetId.fromKey(settings.presetId)
-
     val selectedPreset: TrainingPreset
         get() = TrainingPreset.byId(selectedPresetId)
 }
@@ -95,7 +94,17 @@ class ToneBeatViewModel(
                     hapticsEnabled = settings.hapticsEnabled,
                     soundEnabled = settings.soundEnabled,
                 )
-                _uiState.update { it.copy(settings = settings) }
+                _uiState.update { current ->
+                    if (current.settingsLoaded) {
+                        current.copy(settings = settings)
+                    } else {
+                        current.copy(
+                            settings = settings,
+                            settingsLoaded = true,
+                            selectedPresetId = PresetId.fromKey(settings.presetId),
+                        )
+                    }
+                }
             }
         }
         viewModelScope.launch {
@@ -114,13 +123,16 @@ class ToneBeatViewModel(
 
     fun selectPreset(id: PresetId) {
         if (_uiState.value.training.phase.isActive) return
+        _uiState.update { it.copy(selectedPresetId = id) }
         launchSettingsWrite { settingsRepository.setPresetId(id.key) }
     }
 
     fun startTraining() {
-        val current = _uiState.value.training
-        if (current.phase.isActive) return
-        driver.start(_uiState.value.selectedPreset)
+        val current = _uiState.value
+        // Never start with placeholder defaults while saved settings are still
+        // loading from disk; a saved non-default preset must win.
+        if (!current.settingsLoaded || current.training.phase.isActive) return
+        driver.start(current.selectedPreset)
     }
 
     fun onPointerDown() = driver.pointerDown()
