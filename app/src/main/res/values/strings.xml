@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_training">练习</string>
+    <string name="nav_stats">记录</string>
+    <string name="nav_settings">设置</string>
+</resources>
