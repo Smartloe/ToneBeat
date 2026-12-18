@@ -50,7 +50,7 @@ CI 在 `.github/workflows/android-ci.yml` 中执行同样的三条任务。Codex
 
 - 设置存于 `files/tonebeat/settings.json`，统计存于 `files/tonebeat/stats.json`，均通过 typed DataStore 原子写入。
 - `android:allowBackup="false"` 且 `data_extraction_rules.xml` 排除云备份与设备迁移；无 `INTERNET` 权限。
-- 权限只主动申请 `VIBRATE`（普通权限）和 `POST_NOTIFICATIONS`（Android 13+，仅用户开启提醒时请求）。WorkManager 合并清单还会带入 `WAKE_LOCK`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`（仅用于重启后恢复提醒，不执行前台服务、不联网）；APK 中不存在 `INTERNET`。
+- 权限只主动申请 `VIBRATE`（普通权限）和 `POST_NOTIFICATIONS`（Android 13+，仅用户开启提醒时请求）。WorkManager 合并清单还会带入 `WAKE_LOCK`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_NETWORK_STATE`（用于重启后恢复提醒与约束跟踪，不联网）；其 `FOREGROUND_SERVICE` 声明已在本应用 Manifest 中显式移除，APK 中不存在 `INTERNET` 和 `FOREGROUND_SERVICE`。
 - 统计以 `sessionId` 幂等；同一组完成只记一次；取消或未完成不记。
 
 ## 已知限制（MVP）
