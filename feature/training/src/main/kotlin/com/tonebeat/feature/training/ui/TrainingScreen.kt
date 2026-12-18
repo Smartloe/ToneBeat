@@ -5,9 +5,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,14 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -54,8 +47,6 @@ import androidx.compose.ui.unit.sp
 import com.tonebeat.feature.training.R
 import com.tonebeat.feature.training.ToneBeatUiState
 import com.tonebeat.rhythm.model.PresetId
-import com.tonebeat.rhythm.model.RepOutcome
-import com.tonebeat.rhythm.model.TrainingFeedback
 import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingPreset
 import com.tonebeat.rhythm.model.TrainingState
@@ -67,9 +58,6 @@ fun TrainingScreen(
     clock: MonotonicClock,
     onSelectPreset: (PresetId) -> Unit,
     onStart: () -> Unit,
-    onPointerDown: () -> Unit,
-    onPointerUp: () -> Unit,
-    onPointerCancel: () -> Unit,
     onCancel: () -> Unit,
     onRetrySave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -107,9 +95,6 @@ fun TrainingScreen(
             training = training,
             preset = training.preset ?: uiState.selectedPreset,
             clock = clock,
-            onPointerDown = onPointerDown,
-            onPointerUp = onPointerUp,
-            onPointerCancel = onPointerCancel,
             onCancel = onCancel,
             modifier = modifier,
         )
@@ -316,9 +301,6 @@ private fun ActiveContent(
     training: TrainingState,
     preset: TrainingPreset,
     clock: MonotonicClock,
-    onPointerDown: () -> Unit,
-    onPointerUp: () -> Unit,
-    onPointerCancel: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -347,7 +329,6 @@ private fun ActiveContent(
                 RepProgress(
                     total = preset.reps,
                     current = training.repIndex,
-                    outcomes = training.outcomes,
                 )
             }
             TextButton(onClick = onCancel) {
@@ -369,12 +350,6 @@ private fun ActiveContent(
                 .border(
                     BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                     cardShape,
-                )
-                .followPointer(
-                    enabled = true,
-                    onDown = onPointerDown,
-                    onUp = onPointerUp,
-                    onCancel = onPointerCancel,
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -393,38 +368,17 @@ private fun ActiveContent(
             }
         }
 
-        Spacer(Modifier.height(10.dp))
-        Column(
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(activeCueRes(training.phase)),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(74.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = stringResource(instructionRes(training)),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-            Box(
-                modifier = Modifier.height(22.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                feedbackText(training.feedback)?.let { hint ->
-                    Text(
-                        text = hint,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = when (training.feedback) {
-                            TrainingFeedback.RELEASED_ON_TIME -> phaseColor(TrainingPhase.RELAX)
-                            else -> MaterialTheme.colorScheme.onSecondaryContainer
-                        },
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
+                .height(44.dp),
+        )
     }
 }
 
@@ -432,7 +386,6 @@ private fun ActiveContent(
 private fun RepProgress(
     total: Int,
     current: Int,
-    outcomes: List<RepOutcome>,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -440,10 +393,8 @@ private fun RepProgress(
     ) {
         repeat(total) { index ->
             val rep = index + 1
-            val outcome = outcomes.getOrNull(index)
             val color = when {
-                outcome?.compliant == true -> MaterialTheme.colorScheme.primary
-                outcome != null -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                rep < current -> MaterialTheme.colorScheme.primary
                 rep == current -> MaterialTheme.colorScheme.secondary
                 else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
             }
@@ -499,12 +450,8 @@ private fun CompleteContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CompleteStat(
-                    label = stringResource(R.string.complete_compliant_label),
-                    value = stringResource(
-                        R.string.complete_value_format,
-                        training.compliantCount,
-                        preset.reps,
-                    ),
+                    label = stringResource(R.string.complete_reps_label),
+                    value = stringResource(R.string.complete_reps_value_format, preset.reps),
                     highlight = true,
                     modifier = Modifier.weight(1f),
                 )
@@ -586,63 +533,9 @@ private fun CompleteStat(
     }
 }
 
-@Composable
-private fun Modifier.followPointer(
-    enabled: Boolean,
-    onDown: () -> Unit,
-    onUp: () -> Unit,
-    onCancel: () -> Unit,
-): Modifier {
-    val currentDown by rememberUpdatedState(onDown)
-    val currentUp by rememberUpdatedState(onUp)
-    val currentCancel by rememberUpdatedState(onCancel)
-    return this.pointerInput(enabled) {
-        if (!enabled) return@pointerInput
-        awaitEachGesture {
-            val down = awaitFirstDown(
-                requireUnconsumed = false,
-                pass = PointerEventPass.Initial,
-            )
-            down.consume()
-            currentDown()
-            val up = waitForUpOrCancellation()
-            if (up != null) {
-                up.consume()
-                currentUp()
-            } else {
-                currentCancel()
-            }
-        }
-    }
-}
-
-private fun instructionRes(state: TrainingState): Int = when (state.phase) {
-    TrainingPhase.CONTRACT -> if (state.pointerDown && state.downDuringContract) {
-        R.string.instruction_contract_pressed
-    } else {
-        R.string.instruction_contract
-    }
-
-    TrainingPhase.HOLD -> if (state.downDuringContract) {
-        R.string.instruction_hold
-    } else {
-        R.string.instruction_hold_late
-    }
-
-    TrainingPhase.RELAX -> when {
-        !state.holdSatisfied -> R.string.instruction_relax_retry
-        state.pointerDown -> R.string.instruction_relax_pressed
-        state.releasedInRelax -> R.string.instruction_relax_released
-        else -> R.string.instruction_relax
-    }
-
+private fun activeCueRes(phase: TrainingPhase): Int = when (phase) {
+    TrainingPhase.CONTRACT -> R.string.instruction_contract
+    TrainingPhase.HOLD -> R.string.instruction_hold
+    TrainingPhase.RELAX -> R.string.instruction_relax
     else -> R.string.phase_idle
-}
-
-@Composable
-private fun feedbackText(feedback: TrainingFeedback): String? = when (feedback) {
-    TrainingFeedback.TAP_TOO_SHORT -> stringResource(R.string.hint_tap_too_short)
-    TrainingFeedback.EARLY_RELEASE -> stringResource(R.string.hint_early_release)
-    TrainingFeedback.RELEASED_ON_TIME -> stringResource(R.string.hint_released_on_time)
-    TrainingFeedback.NONE -> null
 }

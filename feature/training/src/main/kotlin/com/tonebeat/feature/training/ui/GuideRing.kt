@@ -23,8 +23,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -112,35 +113,55 @@ fun GuideRing(
                 style = Stroke(width = 2.dp.toPx()),
             )
 
-            val scale = when (phase) {
+            val openness = when (phase) {
                 TrainingPhase.CONTRACT ->
-                    if (reduceMotion) 0.6f else 1f + (0.35f - 1f) * fraction
+                    if (reduceMotion) 0.72f else 0.94f + (0.58f - 0.94f) * fraction
 
-                TrainingPhase.HOLD -> 0.35f
+                TrainingPhase.HOLD -> 0.58f
                 TrainingPhase.RELAX ->
-                    if (reduceMotion) 0.8f else 0.35f + (1f - 0.35f) * fraction
+                    if (reduceMotion) 0.78f else 0.58f + (0.94f - 0.58f) * fraction
 
-                TrainingPhase.COMPLETE -> 0.82f
-                TrainingPhase.IDLE -> 0.78f
+                TrainingPhase.COMPLETE -> 0.94f
+                TrainingPhase.IDLE -> 0.90f
             }
-            val radius = maxRadius * scale
+            val tipRadius = maxRadius * openness
+            val centerRadius = maxRadius * 0.30f
+            val petalBase = centerRadius * 0.86f
+
+            // Chrysanthemum-like layers fold inward while contracting and
+            // open back up while relaxing.
+            drawChrysanthemumLayer(
+                center = center,
+                baseRadius = petalBase,
+                tipRadius = tipRadius,
+                color = phaseColor,
+                petals = 14,
+                rotationDegrees = 0f,
+                fillAlpha = 0.14f,
+                strokeAlpha = 0.38f,
+            )
+            val innerTip = petalBase + (tipRadius - petalBase) * 0.68f
+            drawChrysanthemumLayer(
+                center = center,
+                baseRadius = petalBase * 0.94f,
+                tipRadius = innerTip,
+                color = phaseColor,
+                petals = 10,
+                rotationDegrees = 18f,
+                fillAlpha = 0.20f,
+                strokeAlpha = 0.46f,
+            )
 
             drawCircle(
-                color = phaseColor.copy(alpha = 0.12f),
-                radius = radius,
+                color = surfaceColor.copy(alpha = 0.94f),
+                radius = centerRadius,
                 center = center,
             )
             drawCircle(
-                color = phaseColor.copy(alpha = 0.42f),
-                radius = radius,
+                color = phaseColor.copy(alpha = 0.62f),
+                radius = centerRadius,
                 center = center,
-                style = Stroke(width = 1.5.dp.toPx()),
-            )
-            drawCircle(
-                color = phaseColor,
-                radius = radius,
-                center = center,
-                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                style = Stroke(width = 1.6.dp.toPx()),
             )
 
             if (active) {
@@ -155,28 +176,10 @@ fun GuideRing(
                     style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
-
-            if (phase == TrainingPhase.COMPLETE) {
-                val check = Path().apply {
-                    moveTo(center.x - radius * 0.34f, center.y + radius * 0.02f)
-                    lineTo(center.x - radius * 0.08f, center.y + radius * 0.27f)
-                    lineTo(center.x + radius * 0.38f, center.y - radius * 0.24f)
-                }
-                drawPath(
-                    path = check,
-                    color = phaseColor,
-                    style = Stroke(
-                        width = 5.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    ),
-                )
-            }
         }
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(top = if (phase == TrainingPhase.COMPLETE) 54.dp else 0.dp),
         ) {
             Text(
                 text = phaseLabel,
@@ -192,6 +195,49 @@ fun GuideRing(
                     color = overlayColor.copy(alpha = 0.72f),
                 )
             }
+        }
+    }
+}
+
+private fun DrawScope.drawChrysanthemumLayer(
+    center: Offset,
+    baseRadius: Float,
+    tipRadius: Float,
+    color: Color,
+    petals: Int,
+    rotationDegrees: Float,
+    fillAlpha: Float,
+    strokeAlpha: Float,
+) {
+    val length = tipRadius - baseRadius
+    if (length <= 0.5f) return
+    val halfWidth = length * 0.28f
+    val stroke = Stroke(width = 1.1.dp.toPx())
+    val path = Path()
+    for (index in 0 until petals) {
+        val angle = rotationDegrees + index * 360f / petals
+        withTransform({ rotate(degrees = angle, pivot = center) }) {
+            path.reset()
+            path.moveTo(center.x, center.y - baseRadius)
+            path.cubicTo(
+                center.x + halfWidth,
+                center.y - baseRadius - length * 0.32f,
+                center.x + halfWidth * 0.72f,
+                center.y - tipRadius + length * 0.12f,
+                center.x,
+                center.y - tipRadius,
+            )
+            path.cubicTo(
+                center.x - halfWidth * 0.72f,
+                center.y - tipRadius + length * 0.12f,
+                center.x - halfWidth,
+                center.y - baseRadius - length * 0.32f,
+                center.x,
+                center.y - baseRadius,
+            )
+            path.close()
+            drawPath(path, color.copy(alpha = fillAlpha))
+            drawPath(path, color.copy(alpha = strokeAlpha), style = stroke)
         }
     }
 }

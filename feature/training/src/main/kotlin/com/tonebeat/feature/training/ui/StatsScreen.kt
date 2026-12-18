@@ -74,8 +74,8 @@ fun StatsScreen(
                 highlight = true,
             )
             StatCard(
-                label = stringResource(R.string.stats_compliant_label),
-                value = stats.todayCompliantReps,
+                label = stringResource(R.string.stats_reps_label),
+                value = stats.todayReps,
                 unit = stringResource(R.string.unit_reps),
                 modifier = Modifier.weight(1f),
             )

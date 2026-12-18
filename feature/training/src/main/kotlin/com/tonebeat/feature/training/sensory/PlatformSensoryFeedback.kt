@@ -52,7 +52,6 @@ class PlatformSensoryFeedback(
     private val holdSound = load(R.raw.cue_hold)
     private val relaxSound = load(R.raw.cue_relax)
     private val completeSound = load(R.raw.cue_complete)
-    private val missSound = load(R.raw.cue_miss)
 
     override fun configure(hapticsEnabled: Boolean, soundEnabled: Boolean) {
         this.hapticsEnabled = hapticsEnabled
@@ -84,23 +83,6 @@ class PlatformSensoryFeedback(
             else -> Unit
         }
     }
-
-    override fun onTapTooShort() {
-        vibrate(oneShot(18L, AMP_TAP))
-        play(missSound)
-    }
-
-    override fun onEarlyRelease() {
-        vibrate(
-            waveform(
-                longArrayOf(0L, 20L, 56L, 20L),
-                intArrayOf(0, AMP_MISS, 0, AMP_MISS),
-            ),
-        )
-        play(missSound)
-    }
-
-    override fun onRepEvaluated(compliant: Boolean) = Unit
 
     override fun onCompleted() {
         vibrate(
@@ -163,8 +145,6 @@ class PlatformSensoryFeedback(
         private const val AMP_CONTRACT = 130
         private const val AMP_HOLD = 110
         private const val AMP_RELAX = 80
-        private const val AMP_TAP = 70
-        private const val AMP_MISS = 115
         private const val AMP_COMPLETE_1 = 100
         private const val AMP_COMPLETE_2 = 130
         private const val AMP_COMPLETE_3 = 155

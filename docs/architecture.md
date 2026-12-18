@@ -2,9 +2,9 @@
 
 ## 状态机与计时
 
-`TrainingEngine` 是纯 reducer：输入是带时间戳的 `Start / AdvanceTo / PointerDown / PointerUp / PointerCancel / Cancel`，输出新状态和一次性 Effect。`TrainingSessionDriver` 只启动一个协程，用 `select` 在“下一条输入”和“下一阶段截止时间”之间等待；到点后用单调时钟一次性补齐所有跨过的边界。输入与边界进入同一串行队列，所以“到点”和“松开”在同一毫秒不会竞态。
+`TrainingEngine` 是纯 reducer：输入只有 `Start / AdvanceTo / Cancel`，输出新状态和一次性 Effect。`TrainingSessionDriver` 只启动一个协程，用 `select` 在控制指令和下一阶段截止时间之间等待；到点后用单调时钟一次性补齐所有跨过的边界。
 
-一次达标的条件：本次 `CONTRACT` 内发生新的按下 → 一直按到 `HOLD` 结束 → 在 `RELAX` 结束前正常松开。系统取消指针不算有效松开；到下一次 `CONTRACT` 仍按着不算新一次按下。任何未达标都不中断训练。
+阶段完全按时间自动推进：`CONTRACT → HOLD → RELAX → 下一次 CONTRACT`，最后一组 `RELAX` 结束后进入 `COMPLETE` 并产生唯一一次 `Completed`。应用不判断“做得对不对”，也没有按住/松开手势或达标率；一组是否记录只取决于是否走完全部阶段。每个阶段切换发出一次 `PhaseCue` 用于触感/提示音；一次补齐跨多个阶段时只保留最后一个提示，避免卡顿后连发。
 
 计时权威只在引擎/驱动。界面用 `withFrameNanos` 读取同一个 `MonotonicClock` 和阶段截止时间绘制进度；一次卡顿不会让画面反向决定阶段。
 
@@ -15,14 +15,14 @@
 - `ViewModel.onCleared` 关闭驱动通道并释放 `SoundPool`。
 - 不做进程死亡恢复，不做后台前台服务；不产生后台声音或震动。
 
-## 手势
+## 跟练交互
 
-活动训练页不使用 `combinedClickable`。跟随区域用 `awaitEachGesture` 在 Initial pass 取得首个按下点，`waitForUpOrCancellation` 等待抬起；只跟踪主指针。回调只上报 `Down / Up / Cancel`，时间戳由同一时钟在驱动侧打上。手势区域与“结束”按钮分离，并留出左右 24dp 供系统返回手势使用。
+训练页不需要触屏：用户跟着圆环、震动和提示音做动作，页面只有“结束”按钮和系统返回键用于中途退出。卡片不再挂任何 pointerInput，避免与系统手势冲突。待机页的“开始”圆环与按钮都可以启动；设置尚未读完时的启动点击会被记住，加载完成后按保存的预设开始。“失焦/退后台/锁屏即取消”的策略保持不变，避免用户在看不见或听不到提示时继续计时。
 
 ## 动画与反馈
 
-- 圆环：收缩时半径 1.0→0.35，保持时固定在 0.35 并消耗外侧进度弧，放松时 0.35→1.0。
-- 进度写入 `MutableFloatState`，只在 Canvas 的绘制阶段读取，不驱动整页重组。
+- 圆环：中心是一朵双层菊花花瓣（外 14 瓣、内 10 瓣）。`CONTRACT` 时花瓣从舒展 0.94 合拢到 0.58，`HOLD` 停在 0.58，`RELAX` 从 0.58 重新展开到 0.94；外圈进度弧显示当前阶段剩余时间，中心圆盘承载阶段文字与秒数。
+- 进度写入 `MutableFloatState`，只在 Canvas 的绘制阶段读取，不驱动整页重组；系统关闭动画时使用各阶段静态开合度 + 文字倒计时。
 - 触感/提示音由 `ToneBeatViewModel` 消费引擎 Effect 时调用；绝不在 Composable 中触发。
 - 震动使用 `USAGE_TOUCH` 普通触感用途，不申请闹钟用途，不绕过系统策略；提示音使用 `USAGE_ASSISTANCE_SONIFICATION`，默认关闭。
 
@@ -34,7 +34,7 @@
 settings.json  SettingsV1(schemaVersion=1, soundEnabled=false, hapticsEnabled=true,
                           reminderEnabled=false, reminderMinuteOfDay=1200, presetId="beginner")
 stats.json     StatsV1(schemaVersion=1, lastRecordedSessionId="",
-                      days[{date, sessions, reps, compliantReps, durationMs}])
+                      days[{date, sessions, reps, durationMs}])
 ```
 
 - 未知字段忽略、缺省字段取默认值；未来 `schemaVersion` 拒绝写入，防降级覆盖；损坏文件回退默认值。

@@ -18,3 +18,9 @@ dependencies {
 tasks.test {
     useJUnit()
 }
+
+// The project-wide gate invokes `testDebugUnitTest`; expose an alias so this
+// pure-JVM module's tests run in the same command as the Android modules.
+tasks.register("testDebugUnitTest") {
+    dependsOn(tasks.test)
+}
