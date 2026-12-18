@@ -8,19 +8,19 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 private data class GithubReleaseDto(
-    @SerialName("tag_name") val tagName: String,
-    val name: String = "",
-    val body: String = "",
-    val draft: Boolean = false,
-    val prerelease: Boolean = false,
-    val assets: List<GithubAssetDto> = emptyList(),
+    @SerialName("tag_name") val tagName: String? = null,
+    val name: String? = null,
+    val body: String? = null,
+    val draft: Boolean? = null,
+    val prerelease: Boolean? = null,
+    val assets: List<GithubAssetDto>? = null,
 )
 
 @Serializable
 private data class GithubAssetDto(
-    val name: String,
-    @SerialName("browser_download_url") val downloadUrl: String,
-    val size: Long = 0L,
+    val name: String? = null,
+    @SerialName("browser_download_url") val downloadUrl: String? = null,
+    val size: Long? = null,
     val digest: String? = null,
 )
 
@@ -38,10 +38,18 @@ fun parseLatestApkRelease(rawJson: String): UpdateInfo? {
         throw UpdateException("GitHub releases response is not valid JSON", error)
     }
     releases.forEach { release ->
-        if (release.draft) return@forEach
-        val apk = release.assets
-            .filter { it.name.endsWith(".apk", ignoreCase = true) }
-            .sortedByDescending { it.name.startsWith("ToneBeat-", ignoreCase = true) }
+        if (release.draft == true) return@forEach
+        val tagName = release.tagName?.takeIf { it.isNotBlank() } ?: return@forEach
+        val apk = release.assets.orEmpty()
+            .filter { asset ->
+                val name = asset.name
+                val url = asset.downloadUrl
+                name != null &&
+                    url != null &&
+                    url.startsWith("https://", ignoreCase = true) &&
+                    name.endsWith(".apk", ignoreCase = true)
+            }
+            .sortedByDescending { it.name.orEmpty().startsWith("ToneBeat-", ignoreCase = true) }
             .firstOrNull()
             ?: return@forEach
         val digest = apk.digest
@@ -49,11 +57,14 @@ fun parseLatestApkRelease(rawJson: String): UpdateInfo? {
             ?.substringAfter(':')
             ?.lowercase()
             ?.takeIf { it.length == 64 }
+        val notes = release.body?.takeIf { it.isNotBlank() }
+            ?: release.name?.takeIf { it.isNotBlank() }
+            ?: ""
         return UpdateInfo(
-            tagName = release.tagName,
-            notes = release.body.ifBlank { release.name },
-            apkUrl = apk.downloadUrl,
-            sizeBytes = apk.size,
+            tagName = tagName,
+            notes = notes,
+            apkUrl = requireNotNull(apk.downloadUrl),
+            sizeBytes = apk.size ?: 0L,
             sha256 = digest,
         )
     }

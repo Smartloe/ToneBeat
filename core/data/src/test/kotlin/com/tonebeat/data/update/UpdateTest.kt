@@ -88,6 +88,25 @@ class UpdateTest {
     }
 
     @Test
+    fun `nullable release name and body are tolerated`() {
+        val json = """
+            [
+              {"tag_name":null,"name":"broken","assets":[]},
+              {"tag_name":"v0.1.3-mvp","name":null,"body":null,"draft":false,"assets":[
+                {"name":null,"browser_download_url":null,"size":null},
+                {"name":"ToneBeat-0.1.3-mvp-debug.apk","browser_download_url":"https://github.com/x/y.apk","size":null,"digest":null}
+              ]}
+            ]
+        """.trimIndent()
+        val parsed = parseLatestApkRelease(json)
+        assertThat(parsed).isNotNull()
+        assertThat(parsed!!.tagName).isEqualTo("v0.1.3-mvp")
+        assertThat(parsed.notes).isEmpty()
+        assertThat(parsed.sizeBytes).isEqualTo(0L)
+        assertThat(parsed.sha256).isNull()
+    }
+
+    @Test
     fun `invalid release json becomes an update exception`() {
         val failure = runCatching { parseLatestApkRelease("not-json") }
         assertThat(failure.exceptionOrNull()).isInstanceOf(UpdateException::class.java)
