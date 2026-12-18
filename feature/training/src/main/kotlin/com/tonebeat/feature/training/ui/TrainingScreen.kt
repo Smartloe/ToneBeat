@@ -418,7 +418,7 @@ private fun ActiveContent(
                         style = MaterialTheme.typography.labelLarge,
                         color = when (training.feedback) {
                             TrainingFeedback.RELEASED_ON_TIME -> phaseColor(TrainingPhase.RELAX)
-                            else -> MaterialTheme.colorScheme.secondary
+                            else -> MaterialTheme.colorScheme.onSecondaryContainer
                         },
                         textAlign = TextAlign.Center,
                     )

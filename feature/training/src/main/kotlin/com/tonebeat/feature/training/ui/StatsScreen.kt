@@ -244,7 +244,7 @@ private fun WeekChartCard(days: List<DaySummary>) {
                         Text(
                             text = parsedDate?.dayOfMonth?.toString() ?: "",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

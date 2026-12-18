@@ -191,20 +191,20 @@ fun SettingsScreen(
         Text(
             text = stringResource(R.string.settings_disclaimer),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.25f,
         )
         Spacer(Modifier.height(6.dp))
         Text(
             text = stringResource(R.string.settings_local_only),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.settings_version_format, uiState.appVersionName),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 

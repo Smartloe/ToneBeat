@@ -189,7 +189,7 @@ fun GuideRing(
                 Text(
                     text = stringResource(R.string.seconds_format, remainingSeconds.intValue),
                     style = MaterialTheme.typography.titleMedium,
-                    color = overlayColor.copy(alpha = 0.64f),
+                    color = overlayColor.copy(alpha = 0.72f),
                 )
             }
         }
