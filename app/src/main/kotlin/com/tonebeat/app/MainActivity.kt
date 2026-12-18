@@ -6,11 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -20,12 +18,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -84,6 +84,72 @@ private enum class Destination(val route: String, val labelRes: Int) {
 }
 
 @Composable
+private fun DestinationIcon(
+    destination: Destination,
+    selected: Boolean,
+) {
+    val color = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    }
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val stroke = 1.8.dp.toPx()
+        when (destination) {
+            Destination.TRAINING -> {
+                drawCircle(
+                    color = color,
+                    radius = size.minDimension * 0.36f,
+                    style = Stroke(width = stroke),
+                )
+                drawCircle(
+                    color = color,
+                    radius = size.minDimension * 0.09f,
+                )
+            }
+
+            Destination.STATS -> {
+                val barWidth = size.width * 0.16f
+                val gap = size.width * 0.12f
+                val startX = size.width * 0.14f
+                val heights = listOf(0.32f, 0.56f, 0.44f)
+                heights.forEachIndexed { index, fraction ->
+                    val height = size.height * fraction
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(
+                            x = startX + index * (barWidth + gap),
+                            y = size.height * 0.86f - height,
+                        ),
+                        size = Size(barWidth, height),
+                        cornerRadius = CornerRadius(barWidth / 2f),
+                    )
+                }
+            }
+
+            Destination.SETTINGS -> {
+                val rows = listOf(0.28f to 0.34f, 0.5f to 0.68f, 0.72f to 0.46f)
+                rows.forEach { (yFraction, knobFraction) ->
+                    val y = size.height * yFraction
+                    drawLine(
+                        color = color,
+                        start = Offset(size.width * 0.14f, y),
+                        end = Offset(size.width * 0.86f, y),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                    drawCircle(
+                        color = color,
+                        radius = size.minDimension * 0.10f,
+                        center = Offset(size.width * knobFraction, y),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun ToneBeatApp(viewModel: ToneBeatViewModel) {
     val uiState: ToneBeatUiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
@@ -116,23 +182,15 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
                                 }
                             },
                             icon = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (selected) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                                            },
-                                        ),
+                                DestinationIcon(
+                                    destination = destination,
+                                    selected = selected,
                                 )
                             },
                             label = {
                                 Text(
                                     text = stringResource(destination.labelRes),
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(

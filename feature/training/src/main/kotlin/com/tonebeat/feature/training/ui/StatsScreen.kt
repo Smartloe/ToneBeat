@@ -50,12 +50,6 @@ fun StatsScreen(
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.stats_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         if (uiState.saveFailed || uiState.hasPendingSave) {
             Spacer(Modifier.height(14.dp))
             SaveStatusBanner(uiState = uiState, onRetrySave = onRetrySave)
@@ -116,13 +110,6 @@ fun StatsScreen(
             }
         } else {
             WeekChartCard(stats.lastSevenDays)
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = stringResource(R.string.stats_total_format, stats.totalSessions),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
         }
     }
 }
@@ -192,17 +179,6 @@ private fun WeekChartCard(days: List<DaySummary>) {
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(4.dp))
-            val today = days.lastOrNull()
-            Text(
-                text = stringResource(
-                    R.string.stats_week_summary,
-                    today?.sessions ?: 0,
-                    today?.compliantReps ?: 0,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(16.dp))
             Row(

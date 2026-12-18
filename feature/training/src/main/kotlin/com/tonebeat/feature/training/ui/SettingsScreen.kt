@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tonebeat.data.reminder.NotificationPermission
 import com.tonebeat.feature.training.R
 import com.tonebeat.feature.training.ReminderNotice
@@ -118,52 +119,43 @@ fun SettingsScreen(
         SectionCard(title = stringResource(R.string.settings_sound_section)) {
             SettingSwitchRow(
                 title = stringResource(R.string.settings_haptics_title),
-                summary = stringResource(R.string.settings_haptics_summary),
                 checked = settings.hapticsEnabled,
                 onCheckedChange = onHapticsEnabledChange,
             )
             HorizontalDivider(
-                modifier = Modifier.padding(vertical = 4.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                modifier = Modifier.padding(vertical = 2.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
             )
             SettingSwitchRow(
                 title = stringResource(R.string.settings_sound_title),
-                summary = stringResource(R.string.settings_sound_summary),
                 checked = settings.soundEnabled,
                 onCheckedChange = onSoundEnabledChange,
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         SectionCard(title = stringResource(R.string.settings_reminder_section)) {
             SettingSwitchRow(
                 title = stringResource(R.string.settings_reminder_title),
-                summary = stringResource(R.string.settings_reminder_summary),
                 checked = settings.reminderEnabled,
                 onCheckedChange = ::onReminderToggle,
             )
             HorizontalDivider(
-                modifier = Modifier.padding(vertical = 4.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                modifier = Modifier.padding(vertical = 2.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
+                    .padding(top = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.settings_reminder_time_label),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_reminder_time_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.settings_reminder_time_label),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
                 TextButton(onClick = { showTimePicker = true }) {
                     Text(
                         text = formatMinuteOfDay(settings.reminderMinuteOfDay),
@@ -172,6 +164,11 @@ fun SettingsScreen(
                     )
                 }
             }
+            Text(
+                text = stringResource(R.string.settings_reminder_time_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             ReminderNoticeContent(
                 notice = uiState.reminderNotice,
                 onOpenSystemSettings = {
@@ -180,7 +177,7 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         SectionCard(title = stringResource(R.string.settings_update_section)) {
             UpdateSection(
                 update = uiState.update,
@@ -190,27 +187,25 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(14.dp))
-        SectionCard(title = stringResource(R.string.settings_about_section)) {
-            Text(
-                text = stringResource(R.string.settings_disclaimer),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * 1.15f,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.settings_local_only),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.settings_version_format, uiState.appVersionName),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-            )
-        }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = stringResource(R.string.settings_disclaimer),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+            lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.25f,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.settings_local_only),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.settings_version_format, uiState.appVersionName),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+        )
     }
 
     if (showTimePicker) {
@@ -256,14 +251,15 @@ private fun SectionCard(
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.8.sp,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             content()
         }
     }
@@ -272,7 +268,6 @@ private fun SectionCard(
 @Composable
 private fun SettingSwitchRow(
     title: String,
-    summary: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
@@ -282,19 +277,12 @@ private fun SettingSwitchRow(
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
@@ -353,12 +341,12 @@ private fun UpdateSection(
 ) {
     val phase = update.phase
     val status = when (phase) {
-        UpdatePhase.IDLE -> stringResource(R.string.settings_update_idle)
-        UpdatePhase.CHECKING -> stringResource(R.string.settings_update_checking)
-        UpdatePhase.UP_TO_DATE -> stringResource(
-            R.string.settings_update_up_to_date_format,
+        UpdatePhase.IDLE -> stringResource(
+            R.string.settings_update_idle_format,
             appVersionName,
         )
+        UpdatePhase.CHECKING -> stringResource(R.string.settings_update_checking)
+        UpdatePhase.UP_TO_DATE -> stringResource(R.string.settings_update_up_to_date)
         UpdatePhase.AVAILABLE -> stringResource(
             R.string.settings_update_available_format,
             update.info?.tagName.orEmpty(),
@@ -367,10 +355,7 @@ private fun UpdateSection(
             R.string.settings_update_downloading_format,
             update.progress,
         )
-        UpdatePhase.READY_TO_INSTALL -> stringResource(
-            R.string.settings_update_ready_format,
-            update.info?.tagName.orEmpty(),
-        )
+        UpdatePhase.READY_TO_INSTALL -> stringResource(R.string.settings_update_ready)
         UpdatePhase.FAILED -> stringResource(
             if (update.failure == UpdateFailure.DOWNLOAD_FAILED) {
                 R.string.settings_update_download_failed

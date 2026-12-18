@@ -233,5 +233,5 @@ fun phaseColor(
     TrainingPhase.HOLD -> colors.primary
     TrainingPhase.RELAX -> colors.tertiary
     TrainingPhase.COMPLETE -> colors.primary
-    TrainingPhase.IDLE -> colors.onSurface.copy(alpha = 0.55f)
+    TrainingPhase.IDLE -> colors.primary.copy(alpha = 0.85f)
 }
