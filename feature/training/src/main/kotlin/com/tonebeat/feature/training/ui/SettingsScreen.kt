@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -91,7 +92,7 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 28.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 28.dp),
     ) {
         Text(
             text = stringResource(R.string.settings_title),
@@ -246,12 +247,15 @@ private fun SectionCard(
     title: String,
     content: @Composable () -> Unit,
 ) {
+    val shape = RoundedCornerShape(28.dp)
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .softShadow(shape, 3.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium,
@@ -383,26 +387,36 @@ private fun UpdateSection(
     Spacer(Modifier.height(12.dp))
     val canShowPrompt = phase == UpdatePhase.AVAILABLE || phase == UpdatePhase.READY_TO_INSTALL
     val busy = phase == UpdatePhase.CHECKING || phase == UpdatePhase.DOWNLOADING
-    OutlinedButton(
-        onClick = {
-            if (canShowPrompt) onShowUpdatePrompt() else onCheckForUpdate()
+    val buttonText = stringResource(
+        when {
+            phase == UpdatePhase.AVAILABLE -> R.string.update_view
+            phase == UpdatePhase.READY_TO_INSTALL -> R.string.update_install
+            busy -> R.string.update_please_wait
+            else -> R.string.update_check
         },
-        enabled = !busy,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp),
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Text(
-            text = stringResource(
-                when {
-                    phase == UpdatePhase.AVAILABLE -> R.string.update_view
-                    phase == UpdatePhase.READY_TO_INSTALL -> R.string.update_install
-                    busy -> R.string.update_please_wait
-                    else -> R.string.update_check
-                },
-            ),
-        )
+    )
+    val buttonModifier = Modifier
+        .fillMaxWidth()
+        .height(48.dp)
+    val buttonShape = RoundedCornerShape(12.dp)
+    if (canShowPrompt) {
+        Button(
+            onClick = onShowUpdatePrompt,
+            enabled = !busy,
+            modifier = buttonModifier,
+            shape = buttonShape,
+        ) {
+            Text(buttonText)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onCheckForUpdate,
+            enabled = !busy,
+            modifier = buttonModifier,
+            shape = buttonShape,
+        ) {
+            Text(buttonText)
+        }
     }
 }
 

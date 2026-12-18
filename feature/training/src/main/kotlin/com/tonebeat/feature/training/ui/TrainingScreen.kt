@@ -115,7 +115,7 @@ private fun IdleContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 20.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -124,7 +124,7 @@ private fun IdleContent(
         ) {
             Text(
                 text = stringResource(R.string.home_brand),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -175,10 +175,11 @@ private fun IdleContent(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .softShadow(heroShape, 6.dp)
                 .clip(heroShape)
                 .background(heroBrush)
                 .border(
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                     heroShape,
                 )
                 .clickable(
@@ -204,7 +205,7 @@ private fun IdleContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -345,10 +346,11 @@ private fun ActiveContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .softShadow(cardShape, 4.dp)
                 .clip(cardShape)
                 .background(MaterialTheme.colorScheme.surface)
                 .border(
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)),
                     cardShape,
                 ),
             contentAlignment = Alignment.Center,
@@ -437,11 +439,14 @@ private fun CompleteContent(
         )
         Spacer(Modifier.height(10.dp))
 
+        val statsShape = RoundedCornerShape(28.dp)
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = statsShape,
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .softShadow(statsShape, 4.dp),
         ) {
             Row(
                 modifier = Modifier
@@ -482,7 +487,7 @@ private fun CompleteContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(18.dp),
         ) {
             Text(
                 text = stringResource(R.string.complete_again),
@@ -496,7 +501,7 @@ private fun CompleteContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(18.dp),
         ) {
             Text(stringResource(R.string.back_home))
         }

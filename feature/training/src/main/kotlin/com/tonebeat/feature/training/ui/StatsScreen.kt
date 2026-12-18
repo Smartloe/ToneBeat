@@ -42,7 +42,7 @@ fun StatsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 28.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 28.dp),
     ) {
         Text(
             text = stringResource(R.string.stats_title),
@@ -83,10 +83,13 @@ fun StatsScreen(
 
         Spacer(Modifier.height(18.dp))
         if (stats.totalSessions == 0) {
+            val emptyShape = RoundedCornerShape(28.dp)
             Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = emptyShape,
                 color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .softShadow(emptyShape, 4.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 22.dp, vertical = 26.dp),
@@ -127,10 +130,11 @@ private fun StatCard(
     } else {
         MaterialTheme.colorScheme.surface
     }
+    val shape = RoundedCornerShape(24.dp)
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = shape,
         color = container,
-        modifier = modifier,
+        modifier = modifier.softShadow(shape, 2.dp),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
@@ -168,10 +172,13 @@ private fun StatCard(
 @Composable
 private fun WeekChartCard(days: List<DaySummary>) {
     val maxSessions = days.maxOfOrNull { it.sessions }?.coerceAtLeast(1) ?: 1
+    val shape = RoundedCornerShape(28.dp)
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .softShadow(shape, 4.dp),
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
             Text(

@@ -223,6 +223,7 @@ fun MarkdownNotes(
                         text = renderInlineMarkdown(block.text),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
                     )
                 }
 
