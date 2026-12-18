@@ -184,10 +184,14 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
         }
     }
 
-    UpdatePrompt(
-        update = uiState.update,
-        appVersionName = uiState.appVersionName,
-        onDownload = viewModel::downloadUpdate,
-        onDismiss = viewModel::dismissUpdatePrompt,
-    )
+    // Never let an update dialog steal window focus during an active session;
+    // focus loss intentionally cancels training.
+    if (!uiState.training.phase.isActive) {
+        UpdatePrompt(
+            update = uiState.update,
+            appVersionName = uiState.appVersionName,
+            onDownload = viewModel::downloadUpdate,
+            onDismiss = viewModel::dismissUpdatePrompt,
+        )
+    }
 }
