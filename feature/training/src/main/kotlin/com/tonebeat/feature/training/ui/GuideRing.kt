@@ -1,6 +1,8 @@
 package com.tonebeat.feature.training.ui
 
 import android.provider.Settings as AndroidSettings
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -37,6 +40,8 @@ import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingState
 import com.tonebeat.rhythm.time.MonotonicClock
 import kotlinx.coroutines.isActive
+import kotlin.math.cos
+import kotlin.math.sin
 
 private const val OPEN_SCALE = 0.94f
 private const val CLOSED_SCALE = 0.70f
@@ -99,8 +104,13 @@ fun GuideRing(
         phaseLabel
     }
     val colors = MaterialTheme.colorScheme
-    val phaseColor = phaseColor(phase, colors)
-    val trackColor = colors.onSurface.copy(alpha = 0.08f)
+    val targetPhaseColor = phaseColor(phase, colors)
+    val phaseColor by animateColorAsState(
+        targetValue = targetPhaseColor,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 450),
+        label = "phaseColor",
+    )
+    val trackColor = colors.onSurface.copy(alpha = 0.10f)
     val surfaceColor = colors.surface
     val overlayColor = colors.onSurface
 
@@ -110,26 +120,75 @@ fun GuideRing(
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val fraction = progress.floatValue
-            val maxRadius = size.minDimension / 2f - 7.dp.toPx()
+            val maxRadius = size.minDimension / 2f - 12.dp.toPx()
             val center = Offset(size.width / 2f, size.height / 2f)
 
+            // Ambient halo behind the whole ring so the orb reads as the
+            // visual anchor of the screen, not a thin outline.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        phaseColor.copy(alpha = 0.30f),
+                        phaseColor.copy(alpha = 0.10f),
+                        Color.Transparent,
+                    ),
+                    center = center,
+                    radius = maxRadius * 1.12f,
+                ),
+                radius = maxRadius * 1.12f,
+                center = center,
+            )
+
+            // Minute ticks around the dial.
+            val tickOuter = maxRadius + 9.dp.toPx()
+            repeat(60) { index ->
+                val angle = Math.toRadians((index * 6 - 90).toDouble())
+                val major = index % 5 == 0
+                val tickInner = tickOuter - if (major) 9.dp.toPx() else 5.dp.toPx()
+                drawLine(
+                    color = phaseColor.copy(alpha = if (major) 0.55f else 0.25f),
+                    start = Offset(
+                        center.x + tickInner * cos(angle).toFloat(),
+                        center.y + tickInner * sin(angle).toFloat(),
+                    ),
+                    end = Offset(
+                        center.x + tickOuter * cos(angle).toFloat(),
+                        center.y + tickOuter * sin(angle).toFloat(),
+                    ),
+                    strokeWidth = if (major) 2.5.dp.toPx() else 1.5.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+
+            // Thick track the progress arc rides on.
             drawCircle(
                 color = trackColor,
                 radius = maxRadius,
                 center = center,
-                style = Stroke(width = 2.dp.toPx()),
+                style = Stroke(width = 14.dp.toPx()),
+            )
+            drawCircle(
+                color = phaseColor.copy(alpha = 0.35f),
+                radius = maxRadius * 0.80f,
+                center = center,
+                style = Stroke(
+                    width = 1.5.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(
+                        floatArrayOf(2.dp.toPx(), 7.dp.toPx()),
+                    ),
+                ),
             )
 
             val openness = opennessFor(phase, fraction, reduceMotion)
             val orbRadius = maxRadius * openness
 
-            // Soft breathing orb: a calm glow with a crisp boundary ring.
+            // Breathing orb: saturated core fading out, crisp boundary ring.
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
+                        phaseColor.copy(alpha = 0.55f),
                         phaseColor.copy(alpha = 0.28f),
-                        phaseColor.copy(alpha = 0.10f),
-                        phaseColor.copy(alpha = 0.02f),
+                        phaseColor.copy(alpha = 0.06f),
                     ),
                     center = center,
                     radius = orbRadius,
@@ -138,28 +197,67 @@ fun GuideRing(
                 center = center,
             )
             drawCircle(
-                color = phaseColor.copy(alpha = 0.12f),
-                radius = (orbRadius * 1.14f).coerceAtMost(maxRadius),
-                center = center,
-                style = Stroke(width = 1.dp.toPx()),
-            )
-            drawCircle(
-                color = phaseColor.copy(alpha = 0.78f),
+                color = phaseColor,
                 radius = orbRadius,
                 center = center,
-                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
+                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round),
             )
 
             if (active) {
                 val remainingFraction = (1f - fraction).coerceIn(0f, 1f)
+                val sweep = 360f * remainingFraction
                 drawArc(
-                    color = lerp(phaseColor, surfaceColor, 0.25f),
+                    brush = Brush.sweepGradient(
+                        colors = listOf(
+                            phaseColor,
+                            lerp(phaseColor, surfaceColor, 0.45f),
+                            phaseColor,
+                        ),
+                        center = center,
+                    ),
                     startAngle = -90f,
-                    sweepAngle = 360f * remainingFraction,
+                    sweepAngle = sweep,
                     useCenter = false,
                     topLeft = Offset(center.x - maxRadius, center.y - maxRadius),
                     size = Size(maxRadius * 2f, maxRadius * 2f),
-                    style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round),
+                    style = Stroke(width = 14.dp.toPx(), cap = StrokeCap.Round),
+                )
+                // Bright head dot at the leading edge of the arc.
+                val headAngle = Math.toRadians((-90f + sweep).toDouble())
+                drawCircle(
+                    color = surfaceColor,
+                    radius = 5.dp.toPx(),
+                    center = Offset(
+                        center.x + maxRadius * cos(headAngle).toFloat(),
+                        center.y + maxRadius * sin(headAngle).toFloat(),
+                    ),
+                )
+                drawCircle(
+                    color = phaseColor,
+                    radius = 3.dp.toPx(),
+                    center = Offset(
+                        center.x + maxRadius * cos(headAngle).toFloat(),
+                        center.y + maxRadius * sin(headAngle).toFloat(),
+                    ),
+                )
+            } else {
+                // Idle / complete: full gradient ring so the hero still pops.
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(
+                            colors.primary,
+                            colors.tertiary,
+                            colors.secondary,
+                            colors.primary,
+                        ),
+                        center = center,
+                    ),
+                    startAngle = -90f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - maxRadius, center.y - maxRadius),
+                    size = Size(maxRadius * 2f, maxRadius * 2f),
+                    style = Stroke(width = 14.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
         }
@@ -173,16 +271,17 @@ fun GuideRing(
         ) {
             Text(
                 text = phaseLabel,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
                 color = phaseColor,
                 textAlign = TextAlign.Center,
             )
             if (active) {
                 Text(
                     text = stringResource(R.string.seconds_format, remainingSeconds.intValue),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = overlayColor.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = overlayColor.copy(alpha = 0.75f),
                 )
             }
         }

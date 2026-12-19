@@ -27,7 +27,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -128,15 +128,24 @@ private fun IdleContent(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary,
+                                MaterialTheme.colorScheme.tertiary,
+                            ),
+                        ),
+                    ),
             ) {
                 Text(
                     text = stringResource(R.string.home_today_format, uiState.stats.todaySessions),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
         }
@@ -165,11 +174,12 @@ private fun IdleContent(
         }
         Spacer(Modifier.height(14.dp))
 
-        val heroShape = RoundedCornerShape(36.dp)
-        val heroBrush = Brush.verticalGradient(
+        val heroShape = RoundedCornerShape(40.dp)
+        val heroBrush = Brush.linearGradient(
             listOf(
+                MaterialTheme.colorScheme.primaryContainer,
                 MaterialTheme.colorScheme.surface,
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                MaterialTheme.colorScheme.tertiaryContainer,
             ),
         )
         Box(
@@ -179,7 +189,7 @@ private fun IdleContent(
                 .clip(heroShape)
                 .background(heroBrush)
                 .border(
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                     heroShape,
                 )
                 .clickable(
@@ -196,7 +206,7 @@ private fun IdleContent(
                     training = TrainingState(),
                     clock = clock,
                     modifier = Modifier
-                        .fillMaxWidth(0.62f)
+                        .fillMaxWidth(0.80f)
                         .aspectRatio(1f),
                 )
                 Spacer(Modifier.height(10.dp))
@@ -204,18 +214,22 @@ private fun IdleContent(
                     onClick = onStart,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp),
-                    shape = RoundedCornerShape(16.dp),
+                        .height(62.dp),
+                    shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 6.dp,
+                        pressedElevation = 2.dp,
+                    ),
                 ) {
                     Text(
                         text = stringResource(R.string.start_session),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 1.sp,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp,
                     )
                 }
             }
@@ -243,49 +257,82 @@ private fun PresetChoice(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(24.dp)
-    val container = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
+    val shape = RoundedCornerShape(28.dp)
+    val colors = MaterialTheme.colorScheme
+    val background = if (selected) {
+        Brush.linearGradient(listOf(colors.primary, colors.tertiary))
     } else {
-        MaterialTheme.colorScheme.surface
+        Brush.linearGradient(listOf(colors.surface, colors.surfaceContainerLow))
     }
-    val borderColor = if (selected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    val titleColor = if (selected) colors.onPrimary else colors.onSurface
+    val timingColor = if (selected) {
+        colors.onPrimary.copy(alpha = 0.85f)
     } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        colors.onSurfaceVariant
     }
-    Row(
+    Column(
         modifier = modifier
             .clip(shape)
-            .background(container)
-            .border(BorderStroke(1.dp, borderColor), shape)
+            .background(background)
+            .border(
+                BorderStroke(
+                    if (selected) 2.dp else 1.dp,
+                    if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.6f),
+                ),
+                shape,
+            )
             .selectable(
                 selected = selected,
                 enabled = enabled,
                 onClick = onClick,
                 role = Role.RadioButton,
             )
-            .padding(start = 2.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
-        Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = titleColor,
             )
-            Text(
-                text = timing,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) colors.onPrimary else Color.Transparent,
+                    )
+                    .border(
+                        BorderStroke(
+                            2.dp,
+                            if (selected) colors.onPrimary else colors.outline,
+                        ),
+                        CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(colors.primary),
+                    )
+                }
+            }
         }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = timing,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = timingColor,
+        )
     }
 }
 
@@ -348,9 +395,16 @@ private fun ActiveContent(
                 .weight(1f)
                 .softShadow(cardShape, 4.dp)
                 .clip(cardShape)
-                .background(MaterialTheme.colorScheme.surface)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        ),
+                    ),
+                )
                 .border(
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)),
+                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                     cardShape,
                 ),
             contentAlignment = Alignment.Center,
@@ -402,8 +456,11 @@ private fun RepProgress(
             }
             Box(
                 modifier = Modifier
-                    .size(width = 6.dp, height = 6.dp)
-                    .clip(CircleShape)
+                    .size(
+                        width = if (rep == current) 22.dp else 10.dp,
+                        height = 8.dp,
+                    )
+                    .clip(RoundedCornerShape(50))
                     .background(color),
             )
         }
@@ -434,7 +491,7 @@ private fun CompleteContent(
             training = training,
             clock = clock,
             modifier = Modifier
-                .fillMaxWidth(0.5f)
+                .fillMaxWidth(0.62f)
                 .aspectRatio(1f),
         )
         Spacer(Modifier.height(10.dp))
@@ -486,8 +543,8 @@ private fun CompleteContent(
             onClick = onStart,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(18.dp),
+                .height(60.dp),
+            shape = RoundedCornerShape(50),
         ) {
             Text(
                 text = stringResource(R.string.complete_again),
@@ -500,8 +557,8 @@ private fun CompleteContent(
             onClick = onCancel,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(18.dp),
+                .height(56.dp),
+            shape = RoundedCornerShape(50),
         ) {
             Text(stringResource(R.string.back_home))
         }

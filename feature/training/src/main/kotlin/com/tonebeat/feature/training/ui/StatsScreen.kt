@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -125,44 +126,52 @@ private fun StatCard(
     modifier: Modifier = Modifier,
     highlight: Boolean = false,
 ) {
-    val container = if (highlight) {
-        MaterialTheme.colorScheme.primaryContainer
+    val colors = MaterialTheme.colorScheme
+    val brush = if (highlight) {
+        Brush.linearGradient(listOf(colors.primary, colors.tertiary))
     } else {
-        MaterialTheme.colorScheme.surface
+        Brush.linearGradient(listOf(colors.surface, colors.primaryContainer.copy(alpha = 0.5f)))
     }
-    val shape = RoundedCornerShape(24.dp)
-    Surface(
-        shape = shape,
-        color = container,
-        modifier = modifier.softShadow(shape, 2.dp),
+    val shape = RoundedCornerShape(28.dp)
+    Box(
+        modifier = modifier
+            .softShadow(shape, 3.dp)
+            .clip(shape)
+            .background(brush),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (highlight) {
+                    colors.onPrimary.copy(alpha = 0.85f)
+                } else {
+                    colors.onSurfaceVariant
+                },
                 maxLines = 1,
             )
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = value.toString(),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (highlight) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (highlight) colors.onPrimary else colors.onSurface,
                 )
                 Spacer(Modifier.height(0.dp))
                 Text(
                     text = " $unit",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 3.dp),
+                    fontWeight = FontWeight.Bold,
+                    color = if (highlight) {
+                        colors.onPrimary.copy(alpha = 0.85f)
+                    } else {
+                        colors.onSurfaceVariant
+                    },
+                    modifier = Modifier.padding(bottom = 5.dp),
                 )
             }
         }
@@ -232,9 +241,19 @@ private fun WeekChartCard(days: List<DaySummary>) {
                                 )
                                 .background(
                                     if (isToday) {
-                                        MaterialTheme.colorScheme.primary
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                MaterialTheme.colorScheme.secondary,
+                                                MaterialTheme.colorScheme.primary,
+                                            ),
+                                        )
                                     } else {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f),
+                                            ),
+                                        )
                                     },
                                 ),
                         )
