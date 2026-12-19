@@ -51,11 +51,14 @@ class ManifestReleaseSource(
         if (!SHA256_HEX.matches(rawSha)) {
             throw UpdateException("Update manifest sha256 is missing or invalid")
         }
+        if (manifest.size <= 0L) {
+            throw UpdateException("Update manifest size must be positive")
+        }
         UpdateInfo(
             tagName = tag,
             notes = manifest.notes,
             apkUrl = apkUrl,
-            sizeBytes = manifest.size.coerceAtLeast(0L),
+            sizeBytes = manifest.size,
             sha256 = rawSha.lowercase(),
         )
     }

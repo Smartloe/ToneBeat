@@ -230,7 +230,7 @@ class UpdateTest {
         val validSha = "ab".repeat(32)
         val ok = ManifestReleaseSource(
             FakeFetcher(
-                text = """{"version":"v0.2.0","tag":"","apkUrl":"https://github.com/x/y.apk","sha256":"$validSha"}""",
+                text = """{"version":"v0.2.0","tag":"","apkUrl":"https://github.com/x/y.apk","size":10,"sha256":"$validSha"}""",
             ),
         ).fetchLatest()
         assertThat(ok?.tagName).isEqualTo("v0.2.0")
@@ -238,7 +238,7 @@ class UpdateTest {
         val insecure = runCatching {
             ManifestReleaseSource(
                 FakeFetcher(
-                    text = """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"http://github.com/x/y.apk","sha256":"$validSha"}""",
+                    text = """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"http://github.com/x/y.apk","size":10,"sha256":"$validSha"}""",
                 ),
             ).fetchLatest()
         }
@@ -251,11 +251,14 @@ class UpdateTest {
     }
 
     @Test
-    fun `manifest source rejects missing or malformed sha256`() = runBlocking {
+    fun `manifest source rejects missing or malformed sha256 and nonpositive size`() = runBlocking {
+        val validSha = "ab".repeat(32)
         listOf(
             """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"https://github.com/x/y.apk","size":10}""",
             """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"https://github.com/x/y.apk","size":10,"sha256":"abc"}""",
             """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"https://github.com/x/y.apk","size":10,"sha256":"${"z".repeat(64)}"}""",
+            """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"https://github.com/x/y.apk","sha256":"$validSha"}""",
+            """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"https://github.com/x/y.apk","size":0,"sha256":"$validSha"}""",
         ).forEach { json ->
             val failure = runCatching {
                 ManifestReleaseSource(FakeFetcher(text = json)).fetchLatest()
