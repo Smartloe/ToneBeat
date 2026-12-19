@@ -52,14 +52,12 @@ class StatsRepository(
                     date = completionDate.toString(),
                     sessions = 1,
                     reps = record.totalReps,
-                    compliantReps = record.compliantReps,
                     durationMs = record.durationMs,
                 )
             } else {
                 existing.copy(
                     sessions = existing.sessions + 1,
                     reps = existing.reps + record.totalReps,
-                    compliantReps = existing.compliantReps + record.compliantReps,
                     durationMs = existing.durationMs + record.durationMs,
                 )
             }
@@ -116,13 +114,11 @@ fun StatsV1.summarize(today: LocalDate): StatsSummary {
             date = date.toString(),
             sessions = stat?.sessions ?: 0,
             reps = stat?.reps ?: 0,
-            compliantReps = stat?.compliantReps ?: 0,
         )
     }
     return StatsSummary(
         todaySessions = todayStat?.sessions ?: 0,
         todayReps = todayStat?.reps ?: 0,
-        todayCompliantReps = todayStat?.compliantReps ?: 0,
         currentStreak = streak,
         lastSevenDays = lastSeven,
         totalSessions = days.sumOf { it.sessions },

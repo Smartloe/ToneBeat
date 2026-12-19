@@ -50,18 +50,6 @@ class TrainingSessionDriver(
         )
     }
 
-    fun pointerDown() {
-        commands.trySend(TrainingInput.PointerDown(clock.nowMs()))
-    }
-
-    fun pointerUp() {
-        commands.trySend(TrainingInput.PointerUp(clock.nowMs()))
-    }
-
-    fun pointerCancel() {
-        commands.trySend(TrainingInput.PointerCancel(clock.nowMs()))
-    }
-
     fun cancelSession() {
         commands.trySend(TrainingInput.Cancel)
     }
@@ -130,9 +118,6 @@ class TrainingSessionDriver(
         val stamped: TrainingInput = when (input) {
             is TrainingInput.Start -> input.copy(atMs = atMs)
             is TrainingInput.AdvanceTo -> input.copy(atMs = atMs)
-            is TrainingInput.PointerDown -> input.copy(atMs = atMs)
-            is TrainingInput.PointerUp -> input.copy(atMs = atMs)
-            is TrainingInput.PointerCancel -> input.copy(atMs = atMs)
             TrainingInput.Cancel -> TrainingInput.Cancel
         }
         val transition = TrainingEngine.reduce(current, stamped)

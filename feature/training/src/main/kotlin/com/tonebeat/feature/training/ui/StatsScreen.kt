@@ -1,6 +1,5 @@
 package com.tonebeat.feature.training.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,8 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,19 +42,13 @@ fun StatsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 28.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 28.dp),
     ) {
         Text(
             text = stringResource(R.string.stats_title),
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.stats_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (uiState.saveFailed || uiState.hasPendingSave) {
             Spacer(Modifier.height(14.dp))
@@ -83,8 +74,8 @@ fun StatsScreen(
                 highlight = true,
             )
             StatCard(
-                label = stringResource(R.string.stats_compliant_label),
-                value = stats.todayCompliantReps,
+                label = stringResource(R.string.stats_reps_label),
+                value = stats.todayReps,
                 unit = stringResource(R.string.unit_reps),
                 modifier = Modifier.weight(1f),
             )
@@ -92,26 +83,16 @@ fun StatsScreen(
 
         Spacer(Modifier.height(18.dp))
         if (stats.totalSessions == 0) {
+            val emptyShape = RoundedCornerShape(28.dp)
             Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                ),
-                modifier = Modifier.fillMaxWidth(),
+                shape = emptyShape,
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .softShadow(emptyShape, 4.dp),
             ) {
                 Column(
-                    modifier = Modifier
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f),
-                                    Color.Transparent,
-                                ),
-                            ),
-                        )
-                        .padding(horizontal = 22.dp, vertical = 26.dp),
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 26.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -132,13 +113,6 @@ fun StatsScreen(
             }
         } else {
             WeekChartCard(stats.lastSevenDays)
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = stringResource(R.string.stats_total_format, stats.totalSessions),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
         }
     }
 }
@@ -151,40 +125,19 @@ private fun StatCard(
     modifier: Modifier = Modifier,
     highlight: Boolean = false,
 ) {
+    val container = if (highlight) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val shape = RoundedCornerShape(24.dp)
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = if (highlight) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        border = BorderStroke(
-            1.dp,
-            if (highlight) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-            },
-        ),
-        modifier = modifier,
+        shape = shape,
+        color = container,
+        modifier = modifier.softShadow(shape, 2.dp),
     ) {
         Column(
-            modifier = Modifier
-                .then(
-                    if (highlight) {
-                        Modifier.background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.Transparent,
-                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
-                                ),
-                            ),
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
         ) {
             Text(
                 text = label,
@@ -219,14 +172,13 @@ private fun StatCard(
 @Composable
 private fun WeekChartCard(days: List<DaySummary>) {
     val maxSessions = days.maxOfOrNull { it.sessions }?.coerceAtLeast(1) ?: 1
+    val shape = RoundedCornerShape(28.dp)
     Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-        ),
-        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .softShadow(shape, 4.dp),
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
             Text(
@@ -234,17 +186,6 @@ private fun WeekChartCard(days: List<DaySummary>) {
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(4.dp))
-            val today = days.lastOrNull()
-            Text(
-                text = stringResource(
-                    R.string.stats_week_summary,
-                    today?.sessions ?: 0,
-                    today?.compliantReps ?: 0,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(16.dp))
             Row(
@@ -290,19 +231,11 @@ private fun WeekChartCard(days: List<DaySummary>) {
                                     ),
                                 )
                                 .background(
-                                    Brush.verticalGradient(
-                                        if (isToday) {
-                                            listOf(
-                                                MaterialTheme.colorScheme.primary,
-                                                MaterialTheme.colorScheme.tertiary,
-                                            )
-                                        } else {
-                                            listOf(
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
-                                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.22f),
-                                            )
-                                        },
-                                    ),
+                                    if (isToday) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                                    },
                                 ),
                         )
                         Spacer(Modifier.height(8.dp))
@@ -318,7 +251,7 @@ private fun WeekChartCard(days: List<DaySummary>) {
                         Text(
                             text = parsedDate?.dayOfMonth?.toString() ?: "",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
