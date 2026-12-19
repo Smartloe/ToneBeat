@@ -1,6 +1,8 @@
 package com.tonebeat.feature.training.ui
 
 import android.provider.Settings as AndroidSettings
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -38,6 +42,9 @@ import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingState
 import com.tonebeat.rhythm.time.MonotonicClock
 import kotlinx.coroutines.isActive
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun GuideRing(
@@ -51,6 +58,22 @@ fun GuideRing(
     val progress = remember { mutableFloatStateOf(0f) }
     val remainingSeconds = remember {
         mutableIntStateOf(initialRemainingSeconds(training, clock))
+    }
+    // Idle / complete breathing is purely decorative: it never feeds the
+    // engine and stops entirely when the system disables animations.
+    val breath = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(phase, reduceMotion) {
+        if (reduceMotion || phase.isActive) {
+            breath.floatValue = 0f
+            return@LaunchedEffect
+        }
+        val startedAt = clock.nowMs()
+        while (isActive) {
+            withFrameNanos {
+                val elapsed = (clock.nowMs() - startedAt).toFloat()
+                breath.floatValue = sin(elapsed / 4200f * 2f * PI.toFloat())
+            }
+        }
     }
 
     LaunchedEffect(phase, training.repIndex, training.phaseStartedAtMs, training.phaseEndsAtMs, active) {
@@ -91,7 +114,12 @@ fun GuideRing(
         phaseLabel
     }
     val colors = MaterialTheme.colorScheme
-    val phaseColor = phaseColor(phase, colors)
+    val targetPhaseColor = phaseColor(phase, colors)
+    val phaseColor by animateColorAsState(
+        targetValue = targetPhaseColor,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 450),
+        label = "phaseColor",
+    )
     val trackColor = colors.onSurface.copy(alpha = 0.08f)
     val surfaceColor = colors.surface
     val overlayColor = colors.onSurface
@@ -111,30 +139,64 @@ fun GuideRing(
                 center = center,
                 style = Stroke(width = 2.dp.toPx()),
             )
+            // Faint concentric guides at the hold / mid radii so the eye can
+            // judge how far the ring has travelled.
+            listOf(0.35f, 0.65f).forEach { guideScale ->
+                drawCircle(
+                    color = trackColor.copy(alpha = 0.55f),
+                    radius = maxRadius * guideScale,
+                    center = center,
+                    style = Stroke(
+                        width = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(2.dp.toPx(), 5.dp.toPx()),
+                        ),
+                    ),
+                )
+            }
 
+            // Smoothstep easing is visual only; phase boundaries still come
+            // from the engine clock above.
+            val eased = fraction * fraction * (3f - 2f * fraction)
             val scale = when (phase) {
                 TrainingPhase.CONTRACT ->
-                    if (reduceMotion) 0.6f else 1f + (0.35f - 1f) * fraction
+                    if (reduceMotion) 0.6f else 1f + (0.35f - 1f) * eased
 
                 TrainingPhase.HOLD -> 0.35f
                 TrainingPhase.RELAX ->
-                    if (reduceMotion) 0.8f else 0.35f + (1f - 0.35f) * fraction
+                    if (reduceMotion) 0.8f else 0.35f + (1f - 0.35f) * eased
 
-                TrainingPhase.COMPLETE -> 0.82f
-                TrainingPhase.IDLE -> 0.78f
+                TrainingPhase.COMPLETE -> 0.82f + breath.floatValue * 0.012f
+                TrainingPhase.IDLE -> 0.78f + breath.floatValue * 0.02f
             }
             val radius = maxRadius * scale
 
+            // Soft radial wash inside the ring, denser at the centre.
             drawCircle(
-                color = phaseColor.copy(alpha = 0.12f),
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        phaseColor.copy(alpha = 0.20f),
+                        phaseColor.copy(alpha = 0.10f),
+                        phaseColor.copy(alpha = 0.02f),
+                    ),
+                    center = center,
+                    radius = radius.coerceAtLeast(1f),
+                ),
                 radius = radius,
                 center = center,
             )
+            // Gentle outer glow so the moving edge reads at a glance.
             drawCircle(
-                color = phaseColor.copy(alpha = 0.42f),
+                color = phaseColor.copy(alpha = 0.10f),
                 radius = radius,
                 center = center,
-                style = Stroke(width = 1.5.dp.toPx()),
+                style = Stroke(width = 10.dp.toPx()),
+            )
+            drawCircle(
+                color = phaseColor.copy(alpha = 0.35f),
+                radius = radius,
+                center = center,
+                style = Stroke(width = 5.dp.toPx()),
             )
             drawCircle(
                 color = phaseColor,
@@ -153,6 +215,15 @@ fun GuideRing(
                     topLeft = Offset(center.x - maxRadius, center.y - maxRadius),
                     size = Size(maxRadius * 2f, maxRadius * 2f),
                     style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round),
+                )
+                val endAngle = (-90f + 360f * remainingFraction) * PI.toFloat() / 180f
+                drawCircle(
+                    color = phaseColor,
+                    radius = 4.dp.toPx(),
+                    center = Offset(
+                        center.x + maxRadius * cos(endAngle),
+                        center.y + maxRadius * sin(endAngle),
+                    ),
                 )
             }
 
@@ -180,7 +251,7 @@ fun GuideRing(
         ) {
             Text(
                 text = phaseLabel,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = if (phase == TrainingPhase.IDLE) overlayColor.copy(alpha = 0.72f) else phaseColor,
                 textAlign = TextAlign.Center,
@@ -188,7 +259,8 @@ fun GuideRing(
             if (active) {
                 Text(
                     text = stringResource(R.string.seconds_format, remainingSeconds.intValue),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Medium,
                     color = overlayColor.copy(alpha = 0.64f),
                 )
             }
