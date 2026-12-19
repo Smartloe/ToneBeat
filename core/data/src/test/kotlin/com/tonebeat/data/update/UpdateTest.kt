@@ -207,6 +207,104 @@ class UpdateTest {
     }
 
     @Test
+    fun `manifest source avoids the rate-limited API and parses fields`() = runBlocking {
+        val hash = "AB".repeat(32)
+        val fetcher = FakeFetcher(
+            text = """
+                {"version":"0.1.4","tag":"v0.1.4-mvp","notes":"### 更新\n- 修复","apkUrl":"https://github.com/Smartloe/ToneBeat/releases/download/v0.1.4-mvp/ToneBeat-0.1.4-mvp-debug.apk","size":42,"sha256":"$hash","ignored":true}
+            """.trimIndent(),
+        )
+        val source = ManifestReleaseSource(fetcher)
+        val info = source.fetchLatest()
+        assertThat(fetcher.urls.single())
+            .isEqualTo("https://github.com/Smartloe/ToneBeat/releases/latest/download/latest.json")
+        assertThat(info).isNotNull()
+        assertThat(info!!.tagName).isEqualTo("v0.1.4-mvp")
+        assertThat(info.notes).contains("### 更新")
+        assertThat(info.sizeBytes).isEqualTo(42)
+        assertThat(info.sha256).isEqualTo("ab".repeat(32))
+    }
+
+    @Test
+    fun `manifest source falls back to version when tag is absent and rejects bad urls`() = runBlocking {
+        val validSha = "ab".repeat(32)
+        val ok = ManifestReleaseSource(
+            FakeFetcher(
+                text = """{"version":"v0.2.0","tag":"","apkUrl":"https://github.com/x/y.apk","sha256":"$validSha"}""",
+            ),
+        ).fetchLatest()
+        assertThat(ok?.tagName).isEqualTo("v0.2.0")
+
+        val insecure = runCatching {
+            ManifestReleaseSource(
+                FakeFetcher(
+                    text = """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"http://github.com/x/y.apk","sha256":"$validSha"}""",
+                ),
+            ).fetchLatest()
+        }
+        assertThat(insecure.exceptionOrNull()).isInstanceOf(UpdateException::class.java)
+
+        val invalid = runCatching {
+            ManifestReleaseSource(FakeFetcher(text = "not-json")).fetchLatest()
+        }
+        assertThat(invalid.exceptionOrNull()).isInstanceOf(UpdateException::class.java)
+    }
+
+    @Test
+    fun `manifest source rejects missing or malformed sha256`() = runBlocking {
+        listOf(
+            """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"https://github.com/x/y.apk","size":10}""",
+            """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"https://github.com/x/y.apk","size":10,"sha256":"abc"}""",
+            """{"version":"0.2.0","tag":"v0.2.0","apkUrl":"https://github.com/x/y.apk","size":10,"sha256":"${"z".repeat(64)}"}""",
+        ).forEach { json ->
+            val failure = runCatching {
+                ManifestReleaseSource(FakeFetcher(text = json)).fetchLatest()
+            }
+            assertThat(failure.exceptionOrNull()).isInstanceOf(UpdateException::class.java)
+        }
+    }
+
+    @Test
+    fun `fallback release source tries next on error and stops on no release`() = runBlocking {
+        val info = info()
+        val failing = object : ReleaseSource {
+            var calls = 0
+            override suspend fun fetchLatest(): UpdateInfo? {
+                calls++
+                throw java.io.IOException("rate limited")
+            }
+        }
+        val working = object : ReleaseSource {
+            var calls = 0
+            override suspend fun fetchLatest(): UpdateInfo {
+                calls++
+                return info
+            }
+        }
+        val fallback = FallbackReleaseSource(listOf(failing, working))
+        assertThat(fallback.fetchLatest()).isEqualTo(info)
+        assertThat(failing.calls).isEqualTo(1)
+        assertThat(working.calls).isEqualTo(1)
+
+        val empty = object : ReleaseSource {
+            var calls = 0
+            override suspend fun fetchLatest(): UpdateInfo? {
+                calls++
+                return null
+            }
+        }
+        val unused = object : ReleaseSource {
+            var calls = 0
+            override suspend fun fetchLatest(): UpdateInfo {
+                calls++
+                return info
+            }
+        }
+        assertThat(FallbackReleaseSource(listOf(empty, unused)).fetchLatest()).isNull()
+        assertThat(unused.calls).isEqualTo(0)
+    }
+
+    @Test
     fun `downloader rejects wrong size and non-https url`() = runBlocking {
         val bytes = byteArrayOf(1, 2, 3, 4)
         val wrongSize = ApkDownloader(FakeFetcher(bytes = bytes))

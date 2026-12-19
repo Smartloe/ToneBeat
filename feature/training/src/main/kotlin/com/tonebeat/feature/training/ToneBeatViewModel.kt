@@ -77,7 +77,6 @@ data class ToneBeatUiState(
     val stats: StatsSummary = StatsSummary(
         todaySessions = 0,
         todayReps = 0,
-        todayCompliantReps = 0,
         currentStreak = 0,
         lastSevenDays = emptyList(),
         totalSessions = 0,
@@ -122,6 +121,7 @@ class ToneBeatViewModel(
     private var latestStats = StatsV1()
     private val reminderMutex = Mutex()
     private var pendingStart = false
+    private var sessionActive = false
 
     init {
         viewModelScope.launch {
@@ -156,6 +156,11 @@ class ToneBeatViewModel(
         }
         viewModelScope.launch {
             driver.state.collect { training ->
+                val activeNow = training.phase.isActive
+                if (activeNow != sessionActive) {
+                    sessionActive = activeNow
+                    sensory.onSessionActiveChanged(activeNow, training.preset)
+                }
                 _uiState.update { it.copy(training = training) }
             }
         }
@@ -184,12 +189,6 @@ class ToneBeatViewModel(
         pendingStart = false
         driver.start(current.selectedPreset)
     }
-
-    fun onPointerDown() = driver.pointerDown()
-
-    fun onPointerUp() = driver.pointerUp()
-
-    fun onPointerCancel() = driver.pointerCancel()
 
     fun cancelTraining() {
         pendingStart = false
@@ -320,7 +319,12 @@ class ToneBeatViewModel(
     }
 
     fun setSoundEnabled(enabled: Boolean) {
-        launchSettingsWrite { settingsRepository.setSoundEnabled(enabled) }
+        launchSettingsWrite {
+            settingsRepository.setSoundEnabled(enabled)
+            if (enabled) {
+                (sensory as? ConfigurableSensoryFeedback)?.previewSound()
+            }
+        }
     }
 
     fun setReminderEnabled(enabled: Boolean) {
@@ -378,16 +382,12 @@ class ToneBeatViewModel(
         effects.forEach { effect ->
             when (effect) {
                 is TrainingEffect.PhaseCue -> sensory.onPhaseCue(effect.phase)
-                TrainingEffect.TapTooShort -> sensory.onTapTooShort()
-                TrainingEffect.EarlyRelease -> sensory.onEarlyRelease()
-                is TrainingEffect.RepEvaluated -> sensory.onRepEvaluated(effect.compliant)
                 is TrainingEffect.Completed -> {
                     sensory.onCompleted()
                     enqueueSave(
                         CompletedSessionRecord(
                             sessionId = effect.sessionId,
                             totalReps = effect.totalReps,
-                            compliantReps = effect.compliantReps,
                             durationMs = effect.durationMs,
                             localDate = today().toString(),
                         ),

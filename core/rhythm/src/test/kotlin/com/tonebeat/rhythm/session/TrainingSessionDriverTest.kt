@@ -15,37 +15,39 @@ import org.junit.Test
 class TrainingSessionDriverTest {
 
     @Test
-    fun `virtual time drives a full compliant session`() = runTest {
+    fun `virtual time completes a full session without any input`() = runTest {
         val clock = MonotonicClock { testScheduler.currentTime }
         val effects = mutableListOf<TrainingEffect>()
-        var id = 0
         val driver = TrainingSessionDriver(
             scope = this,
             clock = clock,
-            newSessionId = { "session-${++id}" },
+            newSessionId = { "session-1" },
             onEffects = { effects += it },
         )
         driver.start(TrainingPreset.Beginner)
         runCurrent()
+        assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.CONTRACT)
 
-        repeat(10) {
-            advanceTimeBy(100)
-            driver.pointerDown()
-            runCurrent()
-            advanceTimeBy(5_900)
-            runCurrent()
-            driver.pointerUp()
-            runCurrent()
-            advanceTimeBy(6_000)
-            runCurrent()
-        }
+        advanceTimeBy(3_000)
+        runCurrent()
+        assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.HOLD)
 
+        advanceTimeBy(3_000)
+        runCurrent()
+        assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.RELAX)
+
+        advanceTimeBy(114_000)
+        runCurrent()
         assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.COMPLETE)
-        assertThat(driver.state.value.compliantCount).isEqualTo(10)
+        assertThat(driver.state.value.repIndex).isEqualTo(10)
+        assertThat(driver.state.value.completedAtMs).isEqualTo(120_000)
+
         val completed = effects.filterIsInstance<TrainingEffect.Completed>()
         assertThat(completed).hasSize(1)
         assertThat(completed.single().sessionId).isEqualTo("session-1")
+        assertThat(completed.single().totalReps).isEqualTo(10)
         assertThat(completed.single().durationMs).isEqualTo(120_000)
+        assertThat(effects.filterIsInstance<TrainingEffect.PhaseCue>()).hasSize(30)
 
         advanceTimeBy(500_000)
         runCurrent()
@@ -83,7 +85,7 @@ class TrainingSessionDriverTest {
     }
 
     @Test
-    fun `cancel while pointer is down clears pointer and next session starts clean`() = runTest {
+    fun `new session after cancel starts clean`() = runTest {
         val clock = MonotonicClock { testScheduler.currentTime }
         val effects = mutableListOf<TrainingEffect>()
         var id = 0
@@ -95,15 +97,7 @@ class TrainingSessionDriverTest {
         )
         driver.start(TrainingPreset.Beginner)
         runCurrent()
-        advanceTimeBy(500)
-        driver.pointerDown()
-        runCurrent()
-        advanceTimeBy(2_000)
-        driver.pointerCancel()
-        runCurrent()
-        assertThat(driver.state.value.pointerDown).isFalse()
-
-        advanceTimeBy(10_000)
+        advanceTimeBy(5_000)
         driver.cancelSession()
         runCurrent()
         val before = effects.size
@@ -141,32 +135,5 @@ class TrainingSessionDriverTest {
         advanceTimeBy(1_000_000)
         runCurrent()
         assertThat(effects).hasSize(count)
-    }
-
-    @Test
-    fun `tap is reported once and session keeps running`() = runTest {
-        val clock = MonotonicClock { testScheduler.currentTime }
-        val effects = mutableListOf<TrainingEffect>()
-        val driver = TrainingSessionDriver(
-            scope = this,
-            clock = clock,
-            newSessionId = { "s1" },
-            onEffects = { effects += it },
-        )
-        driver.start(TrainingPreset.Beginner)
-        runCurrent()
-        advanceTimeBy(200)
-        driver.pointerDown()
-        runCurrent()
-        advanceTimeBy(200)
-        driver.pointerUp()
-        runCurrent()
-        assertThat(effects.filterIsInstance<TrainingEffect.TapTooShort>()).hasSize(1)
-        assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.CONTRACT)
-
-        advanceTimeBy(5_600)
-        runCurrent()
-        assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.RELAX)
-        driver.close()
     }
 }

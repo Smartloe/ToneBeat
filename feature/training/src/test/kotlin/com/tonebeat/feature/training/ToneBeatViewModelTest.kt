@@ -121,9 +121,10 @@ class ToneBeatViewModelTest {
 
     private class FakeSensory : ConfigurableSensoryFeedback {
         val cues = mutableListOf<TrainingPhase>()
-        var taps = 0
-        var early = 0
         var completed = 0
+        var previews = 0
+        val activeChanges = mutableListOf<Boolean>()
+        val musicPresets = mutableListOf<PresetId>()
         var haptics = true
         var sound = false
 
@@ -132,19 +133,18 @@ class ToneBeatViewModelTest {
             sound = soundEnabled
         }
 
+        override fun previewSound() {
+            previews++
+        }
+
+        override fun onSessionActiveChanged(active: Boolean, preset: TrainingPreset?) {
+            activeChanges += active
+            if (active && preset != null) musicPresets += preset.id
+        }
+
         override fun onPhaseCue(phase: TrainingPhase) {
             cues += phase
         }
-
-        override fun onTapTooShort() {
-            taps++
-        }
-
-        override fun onEarlyRelease() {
-            early++
-        }
-
-        override fun onRepEvaluated(compliant: Boolean) = Unit
 
         override fun onCompleted() {
             completed++
@@ -198,20 +198,11 @@ class ToneBeatViewModelTest {
         return Harness(viewModel, store, settingsStore, statsStore, sensory, gateway, updateRepository)
     }
 
-    private suspend fun TestScope.playCompliantSession(viewModel: ToneBeatViewModel) {
+    private suspend fun TestScope.playSession(viewModel: ToneBeatViewModel) {
         viewModel.startTraining()
         runCurrent()
-        repeat(10) {
-            advanceTimeBy(100)
-            viewModel.onPointerDown()
-            runCurrent()
-            advanceTimeBy(5_900)
-            runCurrent()
-            viewModel.onPointerUp()
-            runCurrent()
-            advanceTimeBy(6_000)
-            runCurrent()
-        }
+        advanceTimeBy(120_000)
+        runCurrent()
     }
 
     @Test
@@ -265,23 +256,24 @@ class ToneBeatViewModelTest {
     }
 
     @Test
-    fun `compliant session completes and records stats exactly once`() = runTest {
+    fun `auto session completes and records stats exactly once`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val harness = createHarness(this)
             runCurrent()
-            playCompliantSession(harness.viewModel)
+            playSession(harness.viewModel)
 
             val state = harness.viewModel.uiState.value
             assertThat(state.training.phase).isEqualTo(TrainingPhase.COMPLETE)
-            assertThat(state.training.compliantCount).isEqualTo(10)
+            assertThat(state.training.repIndex).isEqualTo(10)
             assertThat(state.stats.todaySessions).isEqualTo(1)
             assertThat(state.stats.todayReps).isEqualTo(10)
-            assertThat(state.stats.todayCompliantReps).isEqualTo(10)
             assertThat(state.stats.currentStreak).isEqualTo(1)
             assertThat(state.saveFailed).isFalse()
             assertThat(state.hasPendingSave).isFalse()
             assertThat(harness.sensory.completed).isEqualTo(1)
+            assertThat(harness.sensory.activeChanges).containsExactly(true, false).inOrder()
+            assertThat(harness.sensory.musicPresets).containsExactly(PresetId.BEGINNER)
             assertThat(harness.sensory.cues.filter { it == TrainingPhase.CONTRACT }).hasSize(10)
             assertThat(harness.sensory.cues.filter { it == TrainingPhase.HOLD }).hasSize(10)
             assertThat(harness.sensory.cues.filter { it == TrainingPhase.RELAX }).hasSize(10)
@@ -315,47 +307,8 @@ class ToneBeatViewModelTest {
             assertThat(harness.viewModel.uiState.value.training.phase).isEqualTo(TrainingPhase.IDLE)
             assertThat(harness.sensory.cues).hasSize(effectsAtStop)
             assertThat(harness.sensory.completed).isEqualTo(0)
+            assertThat(harness.sensory.activeChanges).containsExactly(true, false).inOrder()
             assertThat((harness.statsStore as FakeDataStore).current).isEqualTo(StatsV1())
-            harness.store.clear()
-        } finally {
-            Dispatchers.resetMain()
-        }
-    }
-
-    @Test
-    fun `tap and early release reach feedback once and the rep is non-compliant`() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        try {
-            val harness = createHarness(this)
-            runCurrent()
-            val vm = harness.viewModel
-            vm.startTraining()
-            runCurrent()
-
-            advanceTimeBy(200)
-            vm.onPointerDown()
-            runCurrent()
-            advanceTimeBy(200)
-            vm.onPointerUp()
-            runCurrent()
-            assertThat(harness.sensory.taps).isEqualTo(1)
-
-            vm.onPointerDown()
-            runCurrent()
-            advanceTimeBy(2_600)
-            runCurrent()
-            advanceTimeBy(1_000)
-            runCurrent()
-            vm.onPointerUp()
-            runCurrent()
-            assertThat(harness.sensory.early).isEqualTo(1)
-
-            advanceTimeBy(8_000)
-            runCurrent()
-            val state = vm.uiState.value.training
-            assertThat(state.phase).isEqualTo(TrainingPhase.CONTRACT)
-            assertThat(state.repIndex).isEqualTo(2)
-            assertThat(state.outcomes.single().compliant).isFalse()
             harness.store.clear()
         } finally {
             Dispatchers.resetMain()
@@ -376,6 +329,7 @@ class ToneBeatViewModelTest {
             runCurrent()
             assertThat(harness.sensory.haptics).isFalse()
             assertThat(harness.sensory.sound).isTrue()
+            assertThat(harness.sensory.previews).isEqualTo(1)
 
             harness.viewModel.selectPreset(PresetId.ADVANCED)
             runCurrent()
@@ -400,7 +354,7 @@ class ToneBeatViewModelTest {
             val flaky = FailFirstWriteDataStore(StatsV1())
             val harness = createHarness(this, statsStore = flaky)
             runCurrent()
-            playCompliantSession(harness.viewModel)
+            playSession(harness.viewModel)
 
             assertThat(harness.viewModel.uiState.value.saveFailed).isTrue()
             assertThat(harness.viewModel.uiState.value.hasPendingSave).isTrue()

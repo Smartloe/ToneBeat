@@ -2,9 +2,9 @@
 
 ## 状态机与计时
 
-`TrainingEngine` 是纯 reducer：输入是带时间戳的 `Start / AdvanceTo / PointerDown / PointerUp / PointerCancel / Cancel`，输出新状态和一次性 Effect。`TrainingSessionDriver` 只启动一个协程，用 `select` 在“下一条输入”和“下一阶段截止时间”之间等待；到点后用单调时钟一次性补齐所有跨过的边界。输入与边界进入同一串行队列，所以“到点”和“松开”在同一毫秒不会竞态。
+`TrainingEngine` 是纯 reducer：输入只有 `Start / AdvanceTo / Cancel`，输出新状态和一次性 Effect。`TrainingSessionDriver` 只启动一个协程，用 `select` 在控制指令和下一阶段截止时间之间等待；到点后用单调时钟一次性补齐所有跨过的边界。
 
-一次达标的条件：本次 `CONTRACT` 内发生新的按下 → 一直按到 `HOLD` 结束 → 在 `RELAX` 结束前正常松开。系统取消指针不算有效松开；到下一次 `CONTRACT` 仍按着不算新一次按下。任何未达标都不中断训练。
+阶段完全按时间自动推进：`CONTRACT → HOLD → RELAX → 下一次 CONTRACT`，最后一组 `RELAX` 结束后进入 `COMPLETE` 并产生唯一一次 `Completed`。应用不判断“做得对不对”，也没有按住/松开手势或达标率；一组是否记录只取决于是否走完全部阶段。每个阶段切换发出一次 `PhaseCue` 用于触感/提示音；一次补齐跨多个阶段时只保留最后一个提示，避免卡顿后连发。
 
 计时权威只在引擎/驱动。界面用 `withFrameNanos` 读取同一个 `MonotonicClock` 和阶段截止时间绘制进度；一次卡顿不会让画面反向决定阶段。
 
@@ -15,16 +15,17 @@
 - `ViewModel.onCleared` 关闭驱动通道并释放 `SoundPool`。
 - 不做进程死亡恢复，不做后台前台服务；不产生后台声音或震动。
 
-## 手势
+## 跟练交互
 
-活动训练页不使用 `combinedClickable`。跟随区域用 `awaitEachGesture` 在 Initial pass 取得首个按下点，`waitForUpOrCancellation` 等待抬起；只跟踪主指针。回调只上报 `Down / Up / Cancel`，时间戳由同一时钟在驱动侧打上。手势区域与“结束”按钮分离，并留出左右 24dp 供系统返回手势使用。
+训练页不需要触屏：用户跟着圆环、震动和提示音做动作，页面只有“结束”按钮和系统返回键用于中途退出。卡片不再挂任何 pointerInput，避免与系统手势冲突。待机页的“开始”圆环与按钮都可以启动；设置尚未读完时的启动点击会被记住，加载完成后按保存的预设开始。“失焦/退后台/锁屏即取消”的策略保持不变，避免用户在看不见或听不到提示时继续计时。
 
 ## 动画与反馈
 
-- 圆环：收缩时半径 1.0→0.35，保持时固定在 0.35 并消耗外侧进度弧，放松时 0.35→1.0。
-- 进度写入 `MutableFloatState`，只在 Canvas 的绘制阶段读取，不驱动整页重组。
+- 圆环：中心是柔和径向渐变的“呼吸光晕”，`CONTRACT` 时半径 0.94→0.70，`HOLD` 停在 0.70，`RELAX` 从 0.70 展开回 0.94；外圈进度弧显示当前阶段剩余时间。阶段文字与秒数只做 0.94→1.0 的同步缩放（约 6%），保持居中、不裁切；系统关闭动画时使用各阶段静态半径 + 文字倒计时。
+- 进度写入 `MutableFloatState`，只在 Canvas 的绘制阶段读取，不驱动整页重组；系统关闭动画时使用各阶段静态半径 + 文字倒计时。
 - 触感/提示音由 `ToneBeatViewModel` 消费引擎 Effect 时调用；绝不在 Composable 中触发。
-- 震动使用 `USAGE_TOUCH` 普通触感用途，不申请闹钟用途，不绕过系统策略；提示音使用 `USAGE_ASSISTANCE_SONIFICATION`，默认关闭。
+- 震动使用 `USAGE_TOUCH` 普通触感用途，不申请闹钟用途，不绕过系统策略；提示音与背景音乐使用 `USAGE_MEDIA`（媒体音量通道，不受系统触摸音开关影响），默认关闭，打开开关时会立即播放一声试听。
+- 背景音乐按预设生成两段无缝循环：新手 `music_beginner.wav`（12 秒 = 3+3+6）与进阶 `music_advanced.wav`（16 秒 = 4+4+8），与一次动作循环严格等长。收紧段是上行递进的脉冲节奏，保持段是稳定重复的节拍，放松段是下行渐弱的舒缓旋律。各段之间使用**重叠交叉淡化**：前一段垫音与拨弦在边界前开始淡出，下一段提前淡入；循环结尾与开头也跨边界交叉过渡，并叠加很轻的呼吸式噪声，避免硬切和接缝。`MediaPlayer` 在训练开始时从头循环播放，完成/取消/退后台立即停止并复位；提示音仍由 `SoundPool` 叠加。
 
 ## 数据
 
@@ -34,7 +35,7 @@
 settings.json  SettingsV1(schemaVersion=1, soundEnabled=false, hapticsEnabled=true,
                           reminderEnabled=false, reminderMinuteOfDay=1200, presetId="beginner")
 stats.json     StatsV1(schemaVersion=1, lastRecordedSessionId="",
-                      days[{date, sessions, reps, compliantReps, durationMs}])
+                      days[{date, sessions, reps, durationMs}])
 ```
 
 - 未知字段忽略、缺省字段取默认值；未来 `schemaVersion` 拒绝写入，防降级覆盖；损坏文件回退默认值。
@@ -47,9 +48,10 @@ stats.json     StatsV1(schemaVersion=1, lastRecordedSessionId="",
 
 ## 应用更新（GitHub Releases）
 
-- 启动时由 `ToneBeatViewModel` 自动检查一次；设置页可手动重查。`GithubReleaseClient` 读取 `GET /repos/Smartloe/ToneBeat/releases?per_page=10`，跳过 draft 与没有 APK 的 Release，并包含 prerelease（MVP 走 prerelease 发布）。
-- 版本比较只取 `x.y.z` 数值，`v0.1.2-mvp > 0.1.1` 才提示；后缀不参与排序。
-- 下载到 `cache/updates/ToneBeat-<tag>.apk`，先写 `.part`，校验 `size` 与 Release 提供的 `sha256` digest 后原子改名；失败删除临时文件。
+- 启动时由 `ToneBeatViewModel` 自动检查一次；设置页可手动重查。主路径 `ManifestReleaseSource` 读取 `https://github.com/Smartloe/ToneBeat/releases/latest/download/latest.json`（最新**正式** Release 的固定名称资产），不调用 REST API，避免运营商共享出口触发未登录 60 次/小时限流；失败时 `FallbackReleaseSource` 再尝试 `GithubReleaseClient` 的 Releases API。两条路径都只接受 GitHub HTTPS 域名。
+- 版本比较只取 `x.y.z` 数值，`v0.1.4-mvp > 0.1.3` 才提示；后缀不参与排序。
+- 下载到 `cache/updates/ToneBeat-<tag>.apk`，先写 `.part`，校验 `size` 与 `sha256`（manifest 必填；API 路径使用 Release 的 digest，若有）后原子改名；失败删除临时文件。
+- 更新弹窗用轻量 Markdown 渲染器显示 Release 说明（标题、列表、粗体、斜体、行内代码、链接文本、代码块），不再直接显示 `###`、`**` 原文；内容超出高度时可滚动。
 - 安装通过 `FileProvider` 暴露缓存目录、`ACTION_VIEW` + `application/vnd.android.package-archive` 交给系统安装器；首次需要用户到系统设置允许“安装未知应用”。不会尝试静默安装或绕过系统确认。
 - 签名：Android 覆盖安装要求新旧 APK 证书一致，因此后续版本必须用同一签名密钥构建；换签名需用户卸载重装。
 - 隐私边界：网络仅用于更新检查与下载；DataStore 中的练习数据不上传，也不引入统计/广告/崩溃上报 SDK。

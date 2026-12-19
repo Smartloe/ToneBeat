@@ -9,12 +9,12 @@
 - 新手节奏：收缩 3 秒 / 保持 3 秒 / 放松 6 秒，10 次 1 组
 - 进阶节奏：收缩 4 秒 / 保持 4 秒 / 放松 8 秒，10 次 1 组
 - 状态机：待机 → 收缩 → 保持 → 放松 → 下一次 → 完成；取消、退后台、锁屏回到待机
-- 手势跟随：收缩阶段按住、保持阶段不松开、放松阶段松开记“达标”；快速点击、提前松开、系统取消记为未达标，训练继续
-- 圆环动画与文字、秒数同步；系统关闭动画时退化为静态图形 + 文字倒计时
-- 本地打卡：今日完成组数、连续天数、今日达标次数、最近 7 天
-- 震动默认开启，提示音默认静音；两项都可独立关闭
+- 自动跟练：阶段按时间自动推进（收紧 → 保持 → 放松循环），不需要按住或触碰屏幕；圆环、震动和提示音提示当前阶段
+- 呼吸光晕圆环：收缩时柔光圆由舒展 0.94 收到 0.70，保持阶段维持，放松阶段重新展开到 0.94；外圈为当前阶段剩余时间弧；中心阶段文字与秒数随开合同步做 6% 缩放（不挤压、不遮挡）；系统关闭动画时退化为静态圆环 + 文字倒计时
+- 本地打卡：今日完成组数、连续天数、今日次数、用时、最近 7 天；完成一组自动记录，取消或中途退出不记
+- 震动默认开启，背景轻音乐与阶段提示音默认关闭；音乐按预设整轮循环（新手 12 秒、进阶 16 秒），收紧段递进脉冲、保持段稳定节拍、放松段下行舒缓，各段之间交叉淡入淡出，训练结束/取消自动停止
 - 每日本地提醒（WorkManager，非精确时间），Android 13+ 按需请求通知权限
-- 应用内更新：启动时通过 GitHub Releases 自动检查新版本，显示说明后由用户确认下载；下载完成交给系统安装器，需用户允许“安装未知应用”（Android 不允许应用静默安装 APK）
+- 应用内更新：启动时读取最新 Release 的静态 `latest.json` 清单（不走有 IP 限额的 GitHub API）；确认说明后下载，交给系统安装器，需用户允许“安装未知应用”（Android 不允许应用静默安装 APK）。更新说明支持标题、列表、粗体、行内代码等基础 Markdown 排版。
 - 待机页圆环本身可点击开始，开始按钮位于首屏卡片内；磁盘设置尚未读完时的点击会被记住，加载完成后按保存的预设启动
 
 明确不做：账号、云同步、社交、排行榜、付费、广告、医疗诊断或疗效结论、Health Connect、后台前台服务。
@@ -25,7 +25,7 @@ Kotlin 2.1.21 · Jetpack Compose + Material 3 · Coroutines/StateFlow · typed D
 
 ```text
 :app                 入口、导航、主题、手动 DI、Manifest
-:feature:training    Compose 页面、ViewModel、手势适配、触感/提示音实现
+:feature:training    Compose 页面、ViewModel、呼吸圆环、触感/提示音实现
 :core:data           settings.json / stats.json DataStore、统计、提醒调度、GitHub Releases 更新检查/下载
 :core:rhythm         纯 Kotlin 状态机、驱动、时钟/触感端口（无 Android 依赖）
 ```
@@ -52,7 +52,7 @@ CI 在 `.github/workflows/android-ci.yml` 中执行同样的三条任务。Codex
 
 - 设置存于 `files/tonebeat/settings.json`，统计存于 `files/tonebeat/stats.json`，均通过 typed DataStore 原子写入；练习数据不上传。
 - `android:allowBackup="false"` 且 `data_extraction_rules.xml` 排除云备份与设备迁移。
-- 网络仅用于更新：`api.github.com` 检查 Release，`github.com` / `objects.githubusercontent.com` 下载 APK；更新下载到应用缓存目录 `cache/updates`，通过 `FileProvider` 只读交给系统安装器。若 Release 提供 SHA-256 digest 会校验摘要，同时校验文件大小。
+- 网络仅用于更新：`github.com` 的 `/releases/latest/download/latest.json` 读取清单（主路径，无 API 限额）；失败时回退 `api.github.com`（仅兼容/兜底）；APK 下载走 `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com` 等 GitHub HTTPS 域名。更新下载到应用缓存目录 `cache/updates`，通过 `FileProvider` 只读交给系统安装器；校验文件大小与 SHA-256，拒绝非白名单域名和 HTTP 重定向。
 - 权限：`VIBRATE`、`POST_NOTIFICATIONS`（Android 13+ 按需）、`INTERNET`（仅更新）、`REQUEST_INSTALL_PACKAGES`（把更新 APK 交给系统安装器）；WorkManager 合并 `WAKE_LOCK`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_NETWORK_STATE`，其 `FOREGROUND_SERVICE` 声明已显式移除。无精确闹钟、相机、麦克风或健康数据权限。
 - 统计以 `sessionId` 幂等；同一组完成只记一次；取消或未完成不记。
 
@@ -64,5 +64,5 @@ CI 在 `.github/workflows/android-ci.yml` 中执行同样的三条任务。Codex
 - 训练不会在后台继续：退后台、锁屏或切换应用会取消本次训练，不记打卡。
 - 自动更新不是静默安装：Android 要求用户在系统弹窗确认；首次从旧版升级到带更新器的版本需手动安装一次，之后版本才会在应用内提示。
 - 应用内更新要求新旧 APK 使用同一签名证书；自动构建发布必须使用固定签名密钥，否则系统会拒绝覆盖安装。
-- 更新检查依赖 GitHub API（未登录每小时 60 次），离线或限流时只在设置页显示失败，不影响训练和本地数据。
-- 未上架应用商店；无障碍仅提供语义标签，长按跟随交互尚未提供替代操作。
+- 更新检查优先读取 GitHub 最新正式 Release 的 `latest.json` 资产，不再受未登录 API 每小时 60 次限制；仍需设备能访问 `github.com` 与 GitHub 下载域名，离线时只在设置页显示“检查失败”，不影响训练和本地数据。
+- 未上架应用商店；无障碍仅提供语义标签，训练页的自动提示尚无语音播报替代。
