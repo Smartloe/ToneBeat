@@ -23,7 +23,6 @@ data class DailyStatV1(
     val date: String,
     val sessions: Int = 0,
     val reps: Int = 0,
-    val compliantReps: Int = 0,
     val durationMs: Long = 0L,
 )
 
@@ -47,7 +46,6 @@ class UnsupportedSchemaVersionException(
 data class CompletedSessionRecord(
     val sessionId: String,
     val totalReps: Int,
-    val compliantReps: Int,
     val durationMs: Long,
     val localDate: String,
 )
@@ -56,13 +54,11 @@ data class DaySummary(
     val date: String,
     val sessions: Int,
     val reps: Int,
-    val compliantReps: Int,
 )
 
 data class StatsSummary(
     val todaySessions: Int,
     val todayReps: Int,
-    val todayCompliantReps: Int,
     val currentStreak: Int,
     val lastSevenDays: List<DaySummary>,
     val totalSessions: Int,

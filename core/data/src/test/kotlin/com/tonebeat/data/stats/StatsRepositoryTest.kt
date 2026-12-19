@@ -35,11 +35,9 @@ class StatsRepositoryTest {
     private fun record(
         id: String,
         date: String,
-        compliant: Int = 8,
     ) = CompletedSessionRecord(
         sessionId = id,
         totalReps = 10,
-        compliantReps = compliant,
         durationMs = 120_000,
         localDate = date,
     )
@@ -48,14 +46,13 @@ class StatsRepositoryTest {
     fun `completed session increments once and duplicate id is ignored`(): Unit = runBlocking {
         val repository = StatsRepository(newStore()) { LocalDate.parse("2026-12-18") }
         assertThat(repository.recordCompleted(record("s1", "2026-12-18"))).isTrue()
-        assertThat(repository.recordCompleted(record("s1", "2026-12-18", compliant = 10))).isFalse()
-        assertThat(repository.recordCompleted(record("s2", "2026-12-18", compliant = 10))).isTrue()
+        assertThat(repository.recordCompleted(record("s1", "2026-12-18"))).isFalse()
+        assertThat(repository.recordCompleted(record("s2", "2026-12-18"))).isTrue()
 
         val day = repository.stats.first().days.single()
         assertThat(day.date).isEqualTo("2026-12-18")
         assertThat(day.sessions).isEqualTo(2)
         assertThat(day.reps).isEqualTo(20)
-        assertThat(day.compliantReps).isEqualTo(18)
         assertThat(day.durationMs).isEqualTo(240_000)
     }
 
@@ -88,14 +85,13 @@ class StatsRepositoryTest {
         val store = newStore()
         val repository = StatsRepository(store) { LocalDate.parse("2026-12-19") }
         repository.recordCompleted(record("s1", "2026-12-18"))
-        repository.recordCompleted(record("s2", "2026-12-19", compliant = 10))
+        repository.recordCompleted(record("s2", "2026-12-19"))
 
         val stats = store.data.first()
         assertThat(stats.days.map { it.date }).containsExactly("2026-12-18", "2026-12-19").inOrder()
         val summary = stats.summarize(LocalDate.parse("2026-12-19"))
         assertThat(summary.todaySessions).isEqualTo(1)
         assertThat(summary.todayReps).isEqualTo(10)
-        assertThat(summary.todayCompliantReps).isEqualTo(10)
         assertThat(summary.currentStreak).isEqualTo(2)
         assertThat(summary.lastSevenDays).hasSize(7)
         assertThat(summary.lastSevenDays.last().date).isEqualTo("2026-12-19")

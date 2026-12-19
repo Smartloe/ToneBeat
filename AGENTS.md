@@ -59,16 +59,19 @@ Dependency direction: `:app -> :feature:training -> :core:data`, and
   explicit actions, never from composition or recomposition.
 - Stats writes are idempotent by `sessionId`; cancelled or incomplete sessions
   are never recorded.
-- Session failures are gentle: a late/tap/early release records a missed rep
-  and the session continues. Do not add failure dialogs or guilt copy.
+- Training is hands-free: phases advance automatically. Do not add press/hold
+  compliance, pass/fail scores, or failure dialogs. Cancel and incomplete
+  sessions are the only non-recorded outcomes.
 
 ## Review focus
 
 Treat these as blocking:
 
-- crash / ANR / leaked coroutine or timer / stuck pointer-down state;
-- wrong phase boundary, wrong compliant/missed judgement, duplicate or missing
-  completion, duplicate stats;
+- crash / ANR / leaked coroutine or timer;
+- wrong phase boundary/duration, skipped or duplicated reps, duplicate or
+  missing completion, duplicate or missing stats;
+- reintroducing touch-based outcome judging (pressing/holding the screen says
+  nothing about the exercise; the session advances automatically);
 - data loss, schema downgrade overwrite, backup/network/privacy regression
   (including uploads of practice data or non-update network calls);
 - updater accepting non-HTTPS or arbitrary URLs, skipping size/digest checks,
