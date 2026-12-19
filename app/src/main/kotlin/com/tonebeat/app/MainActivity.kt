@@ -7,6 +7,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -19,9 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
@@ -93,8 +99,8 @@ private fun DestinationIcon(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     }
-    Canvas(modifier = Modifier.size(22.dp)) {
-        val stroke = 1.8.dp.toPx()
+    Canvas(modifier = Modifier.size(26.dp)) {
+        val stroke = 2.2.dp.toPx()
         when (destination) {
             Destination.TRAINING -> {
                 drawCircle(
@@ -159,11 +165,11 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
     val active = uiState.training.phase.isActive
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         bottomBar = {
             if (!active) {
                 NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     tonalElevation = 0.dp,
                 ) {
                     Destination.entries.forEach { destination ->
@@ -190,12 +196,17 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
                             label = {
                                 Text(
                                     text = stringResource(destination.labelRes),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) {
+                                        FontWeight.Bold
+                                    } else {
+                                        FontWeight.Medium
+                                    },
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         )
@@ -204,6 +215,20 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
             }
         },
     ) { innerPadding ->
+        val colors = MaterialTheme.colorScheme
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            colors.primaryContainer.copy(alpha = 0.55f),
+                            colors.background,
+                            colors.tertiaryContainer.copy(alpha = 0.45f),
+                        ),
+                    ),
+                ),
+        ) {
         NavHost(
             navController = navController,
             startDestination = Destination.TRAINING.route,
@@ -236,6 +261,7 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
                     onShowUpdatePrompt = viewModel::showUpdatePrompt,
                 )
             }
+        }
         }
     }
 
