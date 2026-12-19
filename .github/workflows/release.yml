@@ -86,7 +86,12 @@ jobs:
           size="$(stat -c%s "$asset")"
           sha="$(sha256sum "$asset" | awk '{print $1}')"
           url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${asset}"
-          notes="$(git tag -l --format='%(contents)' "$TAG")"
+          notes_file="release-notes/${TAG}.md"
+          if [ -f "$notes_file" ]; then
+            notes="$(cat "$notes_file")"
+          else
+            notes="$(git tag -l --format='%(contents)' "$TAG" 2>/dev/null || true)"
+          fi
           if [ -z "$notes" ]; then
             notes="ToneBeat ${version} release."
           fi

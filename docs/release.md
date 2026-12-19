@@ -32,16 +32,17 @@ printf '%s' 'android' | gh secret set KEY_PASSWORD
 
 1. 修改 `app/build.gradle.kts`：`versionCode` +1，`versionName` 改为新版本（例如 `0.1.12`）。
 2. 提交并合并到 `main`。
-3. 在 `main` 上创建带说明的 annotated tag 并推送：
+3. 在仓库新增 `release-notes/v0.1.12-mvp.md`（tag 同名文件，基础 Markdown，会同时用于 GitHub Release 说明与 `latest.json` 的 `notes`）。
+4. 在 `main` 上创建 tag 并推送：
 
    ```bash
-   git tag -a v0.1.12-mvp -m "### 本次更新
-   - 修复...
-   - 优化..."
+   git tag -a v0.1.12-mvp -m "Release 0.1.12"
    git push origin v0.1.12-mvp
    ```
 
-4. 等待 `Release APK` workflow 完成；它会自动创建正式 Release（APK + `latest.json`）。tag 说明会同时作为 Release notes 与 `latest.json` 的 `notes`（支持基础 Markdown）。
+   更新说明优先取 `release-notes/<tag>.md`；没有该文件时回退到 tag 注释。建议始终提供说明文件，避免显示成 commit message。
+
+5. 等待 `Release APK` workflow 完成；它会自动创建正式 Release（APK + `latest.json`）。
 
 ## 手动发布（备用）
 
