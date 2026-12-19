@@ -9,7 +9,8 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -97,7 +99,7 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
         bottomBar = {
             if (!active) {
                 NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     tonalElevation = 0.dp,
                 ) {
                     Destination.entries.forEach { destination ->
@@ -118,7 +120,8 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
                             icon = {
                                 Box(
                                     modifier = Modifier
-                                        .size(8.dp)
+                                        .width(if (selected) 22.dp else 8.dp)
+                                        .height(8.dp)
                                         .clip(CircleShape)
                                         .background(
                                             if (selected) {
@@ -133,10 +136,15 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
                                 Text(
                                     text = stringResource(destination.labelRes),
                                     fontSize = 12.sp,
+                                    fontWeight = if (selected) {
+                                        FontWeight.SemiBold
+                                    } else {
+                                        FontWeight.Normal
+                                    },
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
                                 selectedTextColor = MaterialTheme.colorScheme.onSurface,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),

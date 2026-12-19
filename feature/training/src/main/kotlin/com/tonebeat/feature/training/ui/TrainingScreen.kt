@@ -1,6 +1,8 @@
 package com.tonebeat.feature.training.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +42,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
@@ -201,10 +206,10 @@ private fun IdleContent(
         val heroShape = RoundedCornerShape(36.dp)
         Surface(
             shape = heroShape,
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            shadowElevation = 2.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(heroShape)
@@ -215,7 +220,17 @@ private fun IdleContent(
                 ),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                modifier = Modifier
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                Color.Transparent,
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.25f),
+                            ),
+                        ),
+                    )
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 GuideRing(
@@ -237,8 +252,12 @@ private fun IdleContent(
                     onClick = onStart,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp),
-                    shape = RoundedCornerShape(20.dp),
+                        .height(56.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 2.dp,
+                        pressedElevation = 0.dp,
+                    ),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -280,11 +299,15 @@ private fun PresetChoice(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(22.dp)
-    val container = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surface
-    }
+    val container by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = tween(durationMillis = 250),
+        label = "presetContainer",
+    )
     val borderColor = if (selected) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
     } else {
@@ -294,7 +317,7 @@ private fun PresetChoice(
         modifier = modifier
             .clip(shape)
             .background(container)
-            .border(BorderStroke(1.dp, borderColor), shape)
+            .border(BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor), shape)
             .selectable(
                 selected = selected,
                 enabled = enabled,
@@ -376,7 +399,9 @@ private fun ActiveContent(
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
+        RepDots(current = training.repIndex, total = preset.reps)
+        Spacer(Modifier.height(10.dp))
 
         val cardShape = RoundedCornerShape(40.dp)
         Box(
@@ -384,7 +409,15 @@ private fun ActiveContent(
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(cardShape)
-                .background(MaterialTheme.colorScheme.surface)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.surfaceContainerLow,
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f),
+                        ),
+                    ),
+                )
                 .border(
                     BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                     cardShape,
@@ -426,14 +459,19 @@ private fun ActiveContent(
                 textAlign = TextAlign.Center,
             )
             feedbackText(training.feedback)?.let { hint ->
+                val feedbackColor = when (training.feedback) {
+                    TrainingFeedback.RELEASED_ON_TIME -> phaseColor(TrainingPhase.RELAX)
+                    else -> MaterialTheme.colorScheme.secondary
+                }
                 Text(
                     text = hint,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = when (training.feedback) {
-                        TrainingFeedback.RELEASED_ON_TIME -> phaseColor(TrainingPhase.RELAX)
-                        else -> MaterialTheme.colorScheme.secondary
-                    },
+                    color = feedbackColor,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(feedbackColor.copy(alpha = 0.12f))
+                        .padding(horizontal = 14.dp, vertical = 5.dp),
                 )
             }
         }
@@ -477,8 +515,8 @@ private fun CompleteContent(
 
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
@@ -541,6 +579,39 @@ private fun CompleteContent(
             shape = RoundedCornerShape(20.dp),
         ) {
             Text(stringResource(R.string.back_home))
+        }
+    }
+}
+
+@Composable
+private fun RepDots(current: Int, total: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(total) { index ->
+            val done = index < current - 1
+            val isCurrent = index == current - 1
+            val dotColor by animateColorAsState(
+                targetValue = when {
+                    isCurrent -> MaterialTheme.colorScheme.primary
+                    done -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+                },
+                animationSpec = tween(durationMillis = 300),
+                label = "repDot",
+            )
+            Box(
+                modifier = Modifier
+                    .width(if (isCurrent) 18.dp else 7.dp)
+                    .height(7.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(dotColor),
+            )
+            if (index < total - 1) {
+                Spacer(Modifier.width(5.dp))
+            }
         }
     }
 }

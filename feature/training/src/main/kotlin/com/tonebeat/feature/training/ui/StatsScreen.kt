@@ -1,5 +1,6 @@
 package com.tonebeat.feature.training.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -91,11 +94,24 @@ fun StatsScreen(
         if (stats.totalSessions == 0) {
             Surface(
                 shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 26.dp),
+                    modifier = Modifier
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f),
+                                    Color.Transparent,
+                                ),
+                            ),
+                        )
+                        .padding(horizontal = 22.dp, vertical = 26.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -135,18 +151,40 @@ private fun StatCard(
     modifier: Modifier = Modifier,
     highlight: Boolean = false,
 ) {
-    val container = if (highlight) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surface
-    }
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = container,
+        color = if (highlight) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        border = BorderStroke(
+            1.dp,
+            if (highlight) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            },
+        ),
         modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            modifier = Modifier
+                .then(
+                    if (highlight) {
+                        Modifier.background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
+                                ),
+                            ),
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = 12.dp, vertical = 14.dp),
         ) {
             Text(
                 text = label,
@@ -183,7 +221,11 @@ private fun WeekChartCard(days: List<DaySummary>) {
     val maxSessions = days.maxOfOrNull { it.sessions }?.coerceAtLeast(1) ?: 1
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
@@ -248,11 +290,19 @@ private fun WeekChartCard(days: List<DaySummary>) {
                                     ),
                                 )
                                 .background(
-                                    if (isToday) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-                                    },
+                                    Brush.verticalGradient(
+                                        if (isToday) {
+                                            listOf(
+                                                MaterialTheme.colorScheme.primary,
+                                                MaterialTheme.colorScheme.tertiary,
+                                            )
+                                        } else {
+                                            listOf(
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
+                                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.22f),
+                                            )
+                                        },
+                                    ),
                                 ),
                         )
                         Spacer(Modifier.height(8.dp))
