@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import com.tonebeat.feature.training.R
 import com.tonebeat.feature.training.ToneBeatUiState
 import com.tonebeat.rhythm.model.PresetId
+import com.tonebeat.rhythm.game.RhythmGameState
+import com.tonebeat.rhythm.model.TrainingModeId
 import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingPreset
 import com.tonebeat.rhythm.model.TrainingState
@@ -56,7 +58,9 @@ fun TrainingScreen(
     uiState: ToneBeatUiState,
     clock: MonotonicClock,
     onSelectPreset: (PresetId) -> Unit,
+    onSelectMode: (TrainingModeId) -> Unit,
     onStart: () -> Unit,
+    onLaneTap: (Int) -> Unit,
     onCancel: () -> Unit,
     onRetrySave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -76,6 +80,7 @@ fun TrainingScreen(
             uiState = uiState,
             clock = clock,
             onSelectPreset = onSelectPreset,
+            onSelectMode = onSelectMode,
             onStart = onStart,
             onRetrySave = onRetrySave,
             modifier = modifier,
@@ -90,13 +95,25 @@ fun TrainingScreen(
             modifier = modifier,
         )
 
-        else -> ActiveContent(
-            training = training,
-            preset = training.preset ?: uiState.selectedPreset,
-            clock = clock,
-            onCancel = onCancel,
-            modifier = modifier,
-        )
+        else -> if (uiState.selectedModeId == TrainingModeId.RHYTHM) {
+            RhythmActiveContent(
+                training = training,
+                preset = training.preset ?: uiState.selectedPreset,
+                rhythm = uiState.rhythm,
+                clock = clock,
+                onLaneTap = onLaneTap,
+                onCancel = onCancel,
+                modifier = modifier,
+            )
+        } else {
+            ActiveContent(
+                training = training,
+                preset = training.preset ?: uiState.selectedPreset,
+                clock = clock,
+                onCancel = onCancel,
+                modifier = modifier,
+            )
+        }
     }
 }
 
@@ -105,6 +122,7 @@ private fun IdleContent(
     uiState: ToneBeatUiState,
     clock: MonotonicClock,
     onSelectPreset: (PresetId) -> Unit,
+    onSelectMode: (TrainingModeId) -> Unit,
     onStart: () -> Unit,
     onRetrySave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -139,7 +157,40 @@ private fun IdleContent(
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                SegmentChoice(
+                    title = stringResource(R.string.mode_follow),
+                    timing = null,
+                    selected = uiState.selectedModeId == TrainingModeId.FOLLOW,
+                    enabled = uiState.settingsLoaded,
+                    selectedBackground = selectedBackground,
+                    onClick = { onSelectMode(TrainingModeId.FOLLOW) },
+                    modifier = Modifier.weight(1f),
+                )
+                SegmentChoice(
+                    title = stringResource(R.string.mode_rhythm),
+                    timing = null,
+                    selected = uiState.selectedModeId == TrainingModeId.RHYTHM,
+                    enabled = uiState.settingsLoaded,
+                    selectedBackground = selectedBackground,
+                    onClick = { onSelectMode(TrainingModeId.RHYTHM) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
 
         Surface(
             shape = RoundedCornerShape(12.dp),
@@ -190,13 +241,21 @@ private fun IdleContent(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                GuideRing(
-                    training = TrainingState(),
-                    clock = clock,
-                    modifier = Modifier
-                        .fillMaxWidth(0.82f)
-                        .aspectRatio(1f),
-                )
+                if (uiState.selectedModeId == TrainingModeId.RHYTHM) {
+                    RhythmPreview(
+                        modifier = Modifier
+                            .fillMaxWidth(0.82f)
+                            .aspectRatio(1f),
+                    )
+                } else {
+                    GuideRing(
+                        training = TrainingState(),
+                        clock = clock,
+                        modifier = Modifier
+                            .fillMaxWidth(0.82f)
+                            .aspectRatio(1f),
+                    )
+                }
                 Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = onStart,
@@ -218,7 +277,13 @@ private fun IdleContent(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = stringResource(R.string.idle_hint),
+            text = stringResource(
+                if (uiState.selectedModeId == TrainingModeId.RHYTHM) {
+                    R.string.idle_hint_rhythm
+                } else {
+                    R.string.idle_hint
+                },
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -233,7 +298,7 @@ private fun IdleContent(
 @Composable
 private fun SegmentChoice(
     title: String,
-    timing: String,
+    timing: String?,
     selected: Boolean,
     enabled: Boolean,
     selectedBackground: Color,
@@ -260,11 +325,13 @@ private fun SegmentChoice(
             fontWeight = FontWeight.SemiBold,
             color = if (selected) colors.onSurface else colors.onSurfaceVariant,
         )
-        Text(
-            text = timing,
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant,
-        )
+        if (timing != null) {
+            Text(
+                text = timing,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -352,6 +419,69 @@ private fun ActiveContent(
     }
 }
 
+
+@Composable
+private fun RhythmActiveContent(
+    training: TrainingState,
+    preset: TrainingPreset,
+    rhythm: RhythmGameState,
+    clock: MonotonicClock,
+    onLaneTap: (Int) -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
+                Text(
+                    text = stringResource(
+                        R.string.training_rep_format,
+                        training.repIndex,
+                        preset.reps,
+                    ),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Spacer(Modifier.height(8.dp))
+                RepProgress(total = preset.reps, current = training.repIndex)
+            }
+            TextButton(onClick = onCancel) {
+                Text(
+                    text = stringResource(R.string.end_training),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        val boardShape = RoundedCornerShape(16.dp)
+        Surface(
+            shape = boardShape,
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(boardShape),
+        ) {
+            RhythmBoard(
+                state = rhythm,
+                clock = clock,
+                onLaneTap = onLaneTap,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
 @Composable
 private fun RepProgress(
     total: Int,
@@ -392,6 +522,12 @@ private fun CompleteContent(
     val preset = training.preset ?: uiState.selectedPreset
     val durationSeconds = ((training.completedAtMs ?: 0L) - training.sessionStartedAtMs)
         .coerceAtLeast(0L) / 1000L
+    val durationText = stringResource(
+        R.string.duration_format,
+        (durationSeconds / 60L).toInt(),
+        (durationSeconds % 60L).toInt(),
+    )
+    val isRhythmResult = uiState.selectedModeId == TrainingModeId.RHYTHM && uiState.rhythm.finished
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -399,46 +535,50 @@ private fun CompleteContent(
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        GuideRing(
-            training = training,
-            clock = clock,
-            modifier = Modifier
-                .fillMaxWidth(0.62f)
-                .aspectRatio(1f),
-        )
-        Spacer(Modifier.height(14.dp))
-
-        Surface(
-            shape = CardShape,
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
+        if (isRhythmResult) {
+            Spacer(Modifier.height(8.dp))
+            RhythmResultCard(
+                rhythm = uiState.rhythm,
+                durationText = durationText,
+            )
+        } else {
+            GuideRing(
+                training = training,
+                clock = clock,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxWidth(0.62f)
+                    .aspectRatio(1f),
+            )
+            Spacer(Modifier.height(14.dp))
+
+            Surface(
+                shape = CardShape,
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                CompleteStat(
-                    label = stringResource(R.string.complete_reps_label),
-                    value = stringResource(R.string.complete_reps_value_format, preset.reps),
-                    modifier = Modifier.weight(1f),
-                )
-                Box(
+                Row(
                     modifier = Modifier
-                        .width(1.dp)
-                        .height(36.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant),
-                )
-                CompleteStat(
-                    label = stringResource(R.string.complete_duration_label),
-                    value = stringResource(
-                        R.string.duration_format,
-                        (durationSeconds / 60L).toInt(),
-                        (durationSeconds % 60L).toInt(),
-                    ),
-                    modifier = Modifier.weight(1f),
-                )
+                        .fillMaxWidth()
+                        .padding(vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CompleteStat(
+                        label = stringResource(R.string.complete_reps_label),
+                        value = stringResource(R.string.complete_reps_value_format, preset.reps),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(36.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant),
+                    )
+                    CompleteStat(
+                        label = stringResource(R.string.complete_duration_label),
+                        value = durationText,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
         if (uiState.saveFailed || uiState.hasPendingSave) {
@@ -471,6 +611,83 @@ private fun CompleteContent(
                 text = stringResource(R.string.back_home),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun RhythmResultCard(
+    rhythm: RhythmGameState,
+    durationText: String,
+) {
+    Surface(
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = stringResource(R.string.rhythm_result_score_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = rhythm.score.toString(),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CompleteStat(
+                    label = stringResource(R.string.rhythm_perfect_label),
+                    value = rhythm.perfect.toString(),
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(30.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+                CompleteStat(
+                    label = stringResource(R.string.rhythm_good_label),
+                    value = rhythm.good.toString(),
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(30.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+                CompleteStat(
+                    label = stringResource(R.string.rhythm_miss_label),
+                    value = rhythm.miss.toString(),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(
+                    R.string.rhythm_max_combo_time_format,
+                    rhythm.maxCombo,
+                    durationText,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
         }
     }

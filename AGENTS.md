@@ -63,6 +63,15 @@ Dependency direction: `:app -> :feature:training -> :core:data`, and
   compliance, pass/fail scores, or failure dialogs. Cancel and incomplete
   sessions are the only non-recorded outcomes.
 
+- The rhythm-tile mode is optional local game feedback only: its score and
+  Perfect/Good/Miss labels must never be described as judging muscle
+  correctness or health outcomes, and must not change the rule that one
+  completed session records one group. Keep the four-lane beat chart
+  deterministic per session/seed and cover timing windows, misses and combo
+  resets with unit tests.
+- Both modes share one session engine/timer; rhythm input must not create a
+  second session timer or leak the 40 ms ticker after cancel/complete.
+
 ## Review focus
 
 Treat these as blocking:

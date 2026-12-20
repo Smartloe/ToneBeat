@@ -36,6 +36,7 @@ class SettingsRepositoryTest {
         assertThat(settings.reminderEnabled).isFalse()
         assertThat(settings.reminderMinuteOfDay).isEqualTo(1200)
         assertThat(settings.presetId).isEqualTo("beginner")
+        assertThat(settings.trainingMode).isEqualTo("follow")
     }
 
     @Test
@@ -45,12 +46,14 @@ class SettingsRepositoryTest {
         repository.setSoundEnabled(true)
         repository.setReminderMinuteOfDay(2_000)
         repository.setPresetId("unknown")
+        repository.setTrainingMode("rhythm")
 
         val settings = repository.settings.first()
         assertThat(settings.hapticsEnabled).isFalse()
         assertThat(settings.soundEnabled).isTrue()
         assertThat(settings.reminderMinuteOfDay).isEqualTo(1439)
         assertThat(settings.presetId).isEqualTo("beginner")
+        assertThat(settings.trainingMode).isEqualTo("rhythm")
     }
 
     @Test
@@ -61,6 +64,7 @@ class SettingsRepositoryTest {
         assertThat(settings.hapticsEnabled).isFalse()
         assertThat(settings.soundEnabled).isFalse()
         assertThat(settings.reminderMinuteOfDay).isEqualTo(1200)
+        assertThat(settings.trainingMode).isEqualTo("follow")
     }
 
     @Test

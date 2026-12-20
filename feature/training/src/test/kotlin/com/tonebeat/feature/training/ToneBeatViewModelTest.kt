@@ -15,7 +15,9 @@ import com.tonebeat.data.stats.StatsRepository
 import com.tonebeat.data.update.UpdateInfo
 import com.tonebeat.data.update.UpdateRepository
 import com.tonebeat.feature.training.sensory.ConfigurableSensoryFeedback
+import com.tonebeat.rhythm.game.RhythmGameState
 import com.tonebeat.rhythm.model.PresetId
+import com.tonebeat.rhythm.model.TrainingModeId
 import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingPreset
 import com.tonebeat.rhythm.sensory.SensoryFeedback
@@ -308,6 +310,76 @@ class ToneBeatViewModelTest {
             assertThat(harness.sensory.cues).hasSize(effectsAtStop)
             assertThat(harness.sensory.completed).isEqualTo(0)
             assertThat(harness.sensory.activeChanges).containsExactly(true, false).inOrder()
+            assertThat((harness.statsStore as FakeDataStore).current).isEqualTo(StatsV1())
+            harness.store.clear()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `rhythm mode judges lane taps and records session once`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val harness = createHarness(this)
+            runCurrent()
+            val vm = harness.viewModel
+            vm.selectMode(TrainingModeId.RHYTHM)
+            runCurrent()
+            assertThat(vm.uiState.value.selectedModeId).isEqualTo(TrainingModeId.RHYTHM)
+
+            vm.startTraining()
+            runCurrent()
+            val started = vm.uiState.value.rhythm
+            assertThat(started.active).isTrue()
+            val tiles = started.tiles
+            assertThat(tiles).hasSize(236)
+            val first = tiles.first()
+
+            advanceTimeBy(2_000)
+            runCurrent()
+            vm.onLaneTap(first.lane)
+            runCurrent()
+            val hitState = vm.uiState.value.rhythm
+            assertThat(hitState.score).isEqualTo(100)
+            assertThat(hitState.perfect).isEqualTo(1)
+            assertThat(hitState.combo).isEqualTo(1)
+
+            advanceTimeBy(118_000)
+            runCurrent()
+            val state = vm.uiState.value
+            assertThat(state.training.phase).isEqualTo(TrainingPhase.COMPLETE)
+            assertThat(state.rhythm.finished).isTrue()
+            assertThat(state.rhythm.perfect).isEqualTo(1)
+            assertThat(state.rhythm.miss).isEqualTo(tiles.size - 1)
+            assertThat(state.stats.todaySessions).isEqualTo(1)
+            assertThat(state.stats.todayReps).isEqualTo(10)
+            val settingsStore = harness.settingsStore as FakeDataStore
+            assertThat(settingsStore.current.trainingMode).isEqualTo("rhythm")
+            harness.store.clear()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `cancelling a rhythm session clears the board and does not record`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val harness = createHarness(this)
+            runCurrent()
+            val vm = harness.viewModel
+            vm.selectMode(TrainingModeId.RHYTHM)
+            runCurrent()
+            vm.startTraining()
+            runCurrent()
+            advanceTimeBy(5_000)
+            runCurrent()
+            assertThat(vm.uiState.value.rhythm.active).isTrue()
+            vm.onHostStop()
+            runCurrent()
+            assertThat(vm.uiState.value.training.phase).isEqualTo(TrainingPhase.IDLE)
+            assertThat(vm.uiState.value.rhythm).isEqualTo(RhythmGameState())
             assertThat((harness.statsStore as FakeDataStore).current).isEqualTo(StatsV1())
             harness.store.clear()
         } finally {

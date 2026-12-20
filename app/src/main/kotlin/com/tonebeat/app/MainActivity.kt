@@ -224,7 +224,9 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
                     uiState = uiState,
                     clock = clock,
                     onSelectPreset = viewModel::selectPreset,
+                    onSelectMode = viewModel::selectMode,
                     onStart = viewModel::startTraining,
+                    onLaneTap = viewModel::onLaneTap,
                     onCancel = viewModel::cancelTraining,
                     onRetrySave = viewModel::retrySave,
                 )

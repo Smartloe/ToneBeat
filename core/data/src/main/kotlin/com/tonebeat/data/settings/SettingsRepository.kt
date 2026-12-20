@@ -37,6 +37,10 @@ class SettingsRepository(
         update { it.copy(presetId = presetId) }
     }
 
+    suspend fun setTrainingMode(mode: String) {
+        update { it.copy(trainingMode = mode) }
+    }
+
     private suspend fun update(transform: (SettingsV1) -> SettingsV1) {
         dataStore.updateData { current ->
             if (current.isSchemaTooNew) {
@@ -51,6 +55,10 @@ class SettingsRepository(
         presetId = when (presetId) {
             "beginner", "advanced" -> presetId
             else -> "beginner"
+        },
+        trainingMode = when (trainingMode) {
+            "follow", "rhythm" -> trainingMode
+            else -> "follow"
         },
     )
 

@@ -27,13 +27,22 @@
 - 震动使用 `USAGE_TOUCH` 普通触感用途，不申请闹钟用途，不绕过系统策略；提示音与背景音乐使用 `USAGE_MEDIA`（媒体音量通道，不受系统触摸音开关影响），默认关闭，打开开关时会立即播放一声试听。
 - 背景音乐按预设生成两段无缝循环：新手 `music_beginner.wav`（12 秒 = 3+3+6）与进阶 `music_advanced.wav`（16 秒 = 4+4+8），与一次动作循环严格等长。收紧段是上行递进的脉冲节奏，保持段是稳定重复的节拍，放松段是下行渐弱的舒缓旋律。各段之间使用**重叠交叉淡化**：前一段垫音与拨弦在边界前开始淡出，下一段提前淡入；循环结尾与开头也跨边界交叉过渡，并叠加很轻的呼吸式噪声，避免硬切和接缝。`MediaPlayer` 在训练开始时从头循环播放，完成/取消/退后台立即停止并复位；提示音仍由 `SoundPool` 叠加。
 
+## 节奏落块模式
+
+- 与呼吸跟练并存，首页模式选择持久化到 `settings.trainingMode`（`follow` / `rhythm`）。两模式共用同一个 `TrainingSessionDriver`：阶段时长、自动推进、10 次完成与打卡计时完全一致，区别只在活动页交互。
+- `RhythmChart` 在会话开始时按预设生成 4 轨音符：每 500ms（120 BPM）一个，`LEAD_IN_MS=2s`、最后一个音符在结束前 `TAIL_GUARD_MS=0.5s` 出现；新手 236 个、进阶 316 个。轨道随机但不会连续三次同一轨，种子来自 `sessionId`，同会话可复现。音符所属阶段由会话内时间对单次循环取模得到，颜色/文字与配乐阶段一致。
+- `RhythmGameEngine` 是纯 Kotlin 判定器：玩家点击轨道时取该轨道最近的未判定音符，误差 ≤100ms 为 Perfect（+100），≤200ms 为 Good（+60）；超过 200ms 未点由推进逻辑记为 Miss 并清空连击；空轨点击忽略。引擎不做任何医疗/动作正确性判断。
+- `ViewModel` 在节奏模式下用 40ms tick 推进 miss 结算，并通过帧时钟驱动落块绘制；取消/退后台清空棋盘且不记记录；一组完整结束照常只记一次打卡（组数/次数/用时），本组得分、连击、Perfect/Good/Miss 只在结算页展示，不写入统计或云端。
+- 音频与呼吸模式共用：每 0.5s 的音符与 120 BPM 音乐节拍对齐，阶段音乐在收紧/保持/放松间交叉淡化。
+
 ## 数据
 
 两个独立 typed DataStore + kotlinx.serialization JSON：
 
 ```text
 settings.json  SettingsV1(schemaVersion=1, soundEnabled=false, hapticsEnabled=true,
-                          reminderEnabled=false, reminderMinuteOfDay=1200, presetId="beginner")
+                          reminderEnabled=false, reminderMinuteOfDay=1200, presetId="beginner",
+                          trainingMode="follow")
 stats.json     StatsV1(schemaVersion=1, lastRecordedSessionId="",
                       days[{date, sessions, reps, durationMs}])
 ```

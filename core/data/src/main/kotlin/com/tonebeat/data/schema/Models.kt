@@ -13,6 +13,7 @@ data class SettingsV1(
     val reminderEnabled: Boolean = false,
     val reminderMinuteOfDay: Int = 20 * 60,
     val presetId: String = "beginner",
+    val trainingMode: String = "follow",
 ) {
     val isSchemaTooNew: Boolean
         get() = schemaVersion > SETTINGS_SCHEMA_VERSION
