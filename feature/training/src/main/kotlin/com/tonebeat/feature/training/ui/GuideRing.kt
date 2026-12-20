@@ -230,10 +230,9 @@ fun TrainingPhase.labelRes(): Int = when (this) {
     TrainingPhase.COMPLETE -> R.string.phase_complete
 }
 
-@Composable
-fun phaseColor(
+fun phaseColorFor(
     phase: TrainingPhase,
-    colors: androidx.compose.material3.ColorScheme = MaterialTheme.colorScheme,
+    colors: androidx.compose.material3.ColorScheme,
 ): Color = when (phase) {
     TrainingPhase.CONTRACT -> colors.secondary
     TrainingPhase.HOLD -> colors.primary
@@ -241,3 +240,9 @@ fun phaseColor(
     TrainingPhase.COMPLETE -> colors.primary
     TrainingPhase.IDLE -> colors.primary
 }
+
+@Composable
+fun phaseColor(
+    phase: TrainingPhase,
+    colors: androidx.compose.material3.ColorScheme = MaterialTheme.colorScheme,
+): Color = phaseColorFor(phase, colors)

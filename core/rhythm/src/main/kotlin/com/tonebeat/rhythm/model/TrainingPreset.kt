@@ -21,8 +21,11 @@ data class TrainingPreset(
         require(contractMs > 0 && holdMs > 0 && relaxMs > 0 && reps > 0)
     }
 
+    val cycleDurationMs: Long
+        get() = contractMs + holdMs + relaxMs
+
     val totalDurationMs: Long
-        get() = reps * (contractMs + holdMs + relaxMs)
+        get() = reps * cycleDurationMs
 
     companion object {
         val Beginner = TrainingPreset(
