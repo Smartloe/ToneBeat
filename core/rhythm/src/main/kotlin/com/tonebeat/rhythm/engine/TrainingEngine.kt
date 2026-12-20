@@ -5,18 +5,14 @@ import com.tonebeat.rhythm.model.TrainingInput
 import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingState
 import com.tonebeat.rhythm.model.TrainingTransition
-
 /**
- * Pure cadence state machine. Phases advance only by time: contract -> hold ->
- * relax, repeated for the preset's reps. No touch input is involved because
- * holding a screen says nothing about muscle contraction.
+ * Pure timed state machine. Phases advance only by elapsed monotonic time:
+ * LIFT -> RELEASE -> next LIFT, across the program's three stages, ending in
+ * COMPLETE after the final release. No touch input affects timing or results.
  */
 object TrainingEngine {
 
-    fun reduce(
-        state: TrainingState,
-        input: TrainingInput,
-    ): TrainingTransition = when (input) {
+    fun reduce(state: TrainingState, input: TrainingInput): TrainingTransition = when (input) {
         is TrainingInput.Start -> start(state, input)
         is TrainingInput.AdvanceTo -> advanceTo(state, input.atMs)
         TrainingInput.Cancel -> if (state.phase == TrainingPhase.IDLE) {
@@ -26,24 +22,23 @@ object TrainingEngine {
         }
     }
 
-    private fun start(
-        state: TrainingState,
-        input: TrainingInput.Start,
-    ): TrainingTransition {
+    private fun start(state: TrainingState, input: TrainingInput.Start): TrainingTransition {
         if (state.phase != TrainingPhase.IDLE && state.phase != TrainingPhase.COMPLETE) {
             return TrainingTransition(state)
         }
-        val preset = input.preset
+        val cursor = input.program.cursorFor(1)
         val next = TrainingState(
-            phase = TrainingPhase.CONTRACT,
-            preset = preset,
+            phase = TrainingPhase.LIFT,
+            program = input.program,
             sessionId = input.sessionId,
-            repIndex = 1,
+            globalRep = 1,
+            stageIndex = cursor.stageIndex,
+            repInStage = cursor.repInStage,
             sessionStartedAtMs = input.atMs,
             phaseStartedAtMs = input.atMs,
-            phaseEndsAtMs = input.atMs + preset.contractMs,
+            phaseEndsAtMs = input.atMs + cursor.stage.liftMs,
         )
-        return TrainingTransition(next, listOf(TrainingEffect.PhaseCue(TrainingPhase.CONTRACT)))
+        return TrainingTransition(next, listOf(TrainingEffect.PhaseCue(TrainingPhase.LIFT)))
     }
 
     private fun advanceTo(state: TrainingState, atMs: Long): TrainingTransition {
@@ -51,12 +46,6 @@ object TrainingEngine {
         return advanceState(state, atMs)
     }
 
-    /**
-     * Walks every elapsed phase boundary in order, never skipping reps or
-     * duplicating completion. If several boundaries pass in one wake-up, only
-     * the final phase cue is emitted (in its original position) so a delayed
-     * main thread cannot cause a burst of haptics/sounds.
-     */
     private fun advanceState(initial: TrainingState, atMs: Long): TrainingTransition {
         var state = initial
         val effects = mutableListOf<TrainingEffect>()
@@ -64,55 +53,44 @@ object TrainingEngine {
         var guard = 0
         while (state.phase.isActive && atMs >= state.phaseEndsAtMs && guard++ < 1_000) {
             val boundary = state.phaseEndsAtMs
-            val preset = requireNotNull(state.preset)
-            when (state.phase) {
-                TrainingPhase.CONTRACT -> {
+            if (state.phase == TrainingPhase.LIFT) {
+                val program = requireNotNull(state.program)
+                val cursor = program.cursorFor(state.globalRep)
+                state = state.copy(
+                    phase = TrainingPhase.RELEASE,
+                    phaseStartedAtMs = boundary,
+                    phaseEndsAtMs = boundary + cursor.stage.releaseMs,
+                )
+                effects += TrainingEffect.PhaseCue(TrainingPhase.RELEASE)
+                phaseCues++
+            } else {
+                val program = requireNotNull(state.program)
+                if (state.globalRep >= program.totalReps) {
                     state = state.copy(
-                        phase = TrainingPhase.HOLD,
+                        phase = TrainingPhase.COMPLETE,
                         phaseStartedAtMs = boundary,
-                        phaseEndsAtMs = boundary + preset.holdMs,
+                        phaseEndsAtMs = boundary,
+                        completedAtMs = boundary,
                     )
-                    effects += TrainingEffect.PhaseCue(TrainingPhase.HOLD)
+                    effects += TrainingEffect.Completed(
+                        sessionId = requireNotNull(state.sessionId),
+                        totalReps = program.totalReps,
+                        durationMs = boundary - state.sessionStartedAtMs,
+                    )
+                } else {
+                    val nextRep = state.globalRep + 1
+                    val cursor = program.cursorFor(nextRep)
+                    state = state.copy(
+                        phase = TrainingPhase.LIFT,
+                        globalRep = nextRep,
+                        stageIndex = cursor.stageIndex,
+                        repInStage = cursor.repInStage,
+                        phaseStartedAtMs = boundary,
+                        phaseEndsAtMs = boundary + cursor.stage.liftMs,
+                    )
+                    effects += TrainingEffect.PhaseCue(TrainingPhase.LIFT)
                     phaseCues++
                 }
-
-                TrainingPhase.HOLD -> {
-                    state = state.copy(
-                        phase = TrainingPhase.RELAX,
-                        phaseStartedAtMs = boundary,
-                        phaseEndsAtMs = boundary + preset.relaxMs,
-                    )
-                    effects += TrainingEffect.PhaseCue(TrainingPhase.RELAX)
-                    phaseCues++
-                }
-
-                TrainingPhase.RELAX -> {
-                    if (state.repIndex >= preset.reps) {
-                        state = state.copy(
-                            phase = TrainingPhase.COMPLETE,
-                            phaseStartedAtMs = boundary,
-                            phaseEndsAtMs = boundary,
-                            completedAtMs = boundary,
-                        )
-                        effects += TrainingEffect.Completed(
-                            sessionId = requireNotNull(state.sessionId),
-                            preset = preset,
-                            totalReps = preset.reps,
-                            durationMs = boundary - state.sessionStartedAtMs,
-                        )
-                    } else {
-                        state = state.copy(
-                            phase = TrainingPhase.CONTRACT,
-                            repIndex = state.repIndex + 1,
-                            phaseStartedAtMs = boundary,
-                            phaseEndsAtMs = boundary + preset.contractMs,
-                        )
-                        effects += TrainingEffect.PhaseCue(TrainingPhase.CONTRACT)
-                        phaseCues++
-                    }
-                }
-
-                else -> Unit
             }
         }
         val normalized = if (phaseCues > 1) {

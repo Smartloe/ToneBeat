@@ -10,9 +10,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import com.tonebeat.feature.training.R
-import com.tonebeat.rhythm.model.PresetId
 import com.tonebeat.rhythm.model.TrainingPhase
-import com.tonebeat.rhythm.model.TrainingPreset
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -38,10 +36,6 @@ class PlatformSensoryFeedback(
     private var sessionActive: Boolean = false
 
     private var musicPlayer: MediaPlayer? = null
-    private var musicResId: Int = 0
-
-    @Volatile
-    private var currentPresetId: PresetId = PresetId.BEGINNER
 
     private val audioAttributes: AudioAttributes = AudioAttributes.Builder()
         // Media usage keeps cues and music audible when system touch sounds are
@@ -63,7 +57,6 @@ class PlatformSensoryFeedback(
     }
 
     private val contractSound = load(R.raw.cue_contract)
-    private val holdSound = load(R.raw.cue_hold)
     private val relaxSound = load(R.raw.cue_relax)
     private val completeSound = load(R.raw.cue_complete)
 
@@ -73,8 +66,7 @@ class PlatformSensoryFeedback(
         if (!soundEnabled) stopMusic() else startMusicIfAllowed()
     }
 
-    override fun onSessionActiveChanged(active: Boolean, preset: TrainingPreset?) {
-        if (preset != null) currentPresetId = preset.id
+    override fun onSessionActiveChanged(active: Boolean) {
         sessionActive = active
         if (active) startMusicIfAllowed() else stopMusic()
     }
@@ -85,23 +77,11 @@ class PlatformSensoryFeedback(
 
     private fun startMusicIfAllowed() {
         if (!soundEnabled || !sessionActive) return
-        val desired = when (currentPresetId) {
-            PresetId.ADVANCED -> R.raw.music_advanced
-            PresetId.BEGINNER -> R.raw.music_beginner
-        }
-        var player = musicPlayer
-        if (player != null && musicResId != desired) {
-            stopMusic()
-            player.release()
-            musicPlayer = null
-            player = null
-        }
-        val activePlayer = player ?: runCatching {
-            MediaPlayer.create(appContext, desired, audioAttributes, 0)
+        val activePlayer = musicPlayer ?: runCatching {
+            MediaPlayer.create(appContext, R.raw.program_music, audioAttributes, 0)
         }.getOrNull()?.also { created ->
-            created.isLooping = true
+            created.isLooping = false
             created.setVolume(MUSIC_VOLUME, MUSIC_VOLUME)
-            musicResId = desired
             musicPlayer = created
         }
         if (activePlayer == null) return
@@ -126,22 +106,12 @@ class PlatformSensoryFeedback(
 
     override fun onPhaseCue(phase: TrainingPhase) {
         when (phase) {
-            TrainingPhase.CONTRACT -> {
-                vibrate(oneShot(32L, AMP_CONTRACT))
+            TrainingPhase.LIFT -> {
+                vibrate(oneShot(34L, AMP_CONTRACT))
                 play(contractSound)
             }
 
-            TrainingPhase.HOLD -> {
-                vibrate(
-                    waveform(
-                        longArrayOf(0L, 26L, 64L, 26L),
-                        intArrayOf(0, AMP_HOLD, 0, AMP_HOLD),
-                    ),
-                )
-                play(holdSound)
-            }
-
-            TrainingPhase.RELAX -> {
+            TrainingPhase.RELEASE -> {
                 vibrate(oneShot(60L, AMP_RELAX))
                 play(relaxSound)
             }
@@ -218,7 +188,6 @@ class PlatformSensoryFeedback(
         private const val SOUND_VOLUME = 0.7f
         private const val MUSIC_VOLUME = 0.55f
         private const val AMP_CONTRACT = 130
-        private const val AMP_HOLD = 110
         private const val AMP_RELAX = 80
         private const val AMP_COMPLETE_1 = 100
         private const val AMP_COMPLETE_2 = 130
