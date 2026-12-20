@@ -97,13 +97,12 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 28.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 28.dp),
     ) {
         Text(
             text = stringResource(R.string.settings_title),
             style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = MaterialTheme.colorScheme.onBackground,
         )
         if (uiState.settingsWriteFailed) {
             Spacer(Modifier.height(12.dp))
@@ -129,8 +128,8 @@ fun SettingsScreen(
                 onCheckedChange = onHapticsEnabledChange,
             )
             HorizontalDivider(
-                modifier = Modifier.padding(vertical = 2.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                modifier = Modifier.padding(start = 16.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
             )
             SettingSwitchRow(
                 title = stringResource(R.string.settings_sound_title),
@@ -139,7 +138,7 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(20.dp))
         SectionCard(title = stringResource(R.string.settings_reminder_section)) {
             SettingSwitchRow(
                 title = stringResource(R.string.settings_reminder_title),
@@ -147,13 +146,13 @@ fun SettingsScreen(
                 onCheckedChange = ::onReminderToggle,
             )
             HorizontalDivider(
-                modifier = Modifier.padding(vertical = 2.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                modifier = Modifier.padding(start = 16.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 2.dp),
+                    .padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -162,17 +161,11 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    onClick = { showTimePicker = true },
-                ) {
+                TextButton(onClick = { showTimePicker = true }) {
                     Text(
                         text = formatMinuteOfDay(settings.reminderMinuteOfDay),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -180,6 +173,7 @@ fun SettingsScreen(
                 text = stringResource(R.string.settings_reminder_time_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
             )
             ReminderNoticeContent(
                 notice = uiState.reminderNotice,
@@ -189,7 +183,7 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(20.dp))
         SectionCard(title = stringResource(R.string.settings_update_section)) {
             UpdateSection(
                 update = uiState.update,
@@ -199,25 +193,26 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(18.dp))
-        Text(
-            text = stringResource(R.string.settings_disclaimer),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.25f,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.settings_local_only),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.settings_version_format, uiState.appVersionName),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Spacer(Modifier.height(20.dp))
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            Text(
+                text = stringResource(R.string.settings_disclaimer),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.settings_local_only),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.settings_version_format, uiState.appVersionName),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 
     if (showTimePicker) {
@@ -258,37 +253,21 @@ private fun SectionCard(
     title: String,
     content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(32.dp)
-    Surface(
-        shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .softShadow(shape, 3.dp),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.secondary)
-                        .padding(4.dp),
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, bottom = 6.dp),
+        )
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                content()
             }
-            Spacer(Modifier.height(6.dp))
-            content()
         }
     }
 }
@@ -302,7 +281,7 @@ private fun SettingSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -315,9 +294,12 @@ private fun SettingSwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedThumbColor = Color.White,
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
                 checkedBorderColor = MaterialTheme.colorScheme.primary,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
             ),
         )
     }
@@ -348,7 +330,7 @@ private fun ReminderNoticeContent(
         color = if (isPermission) MaterialTheme.colorScheme.errorContainer else Color.Transparent,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
     ) {
         Column(modifier = Modifier.padding(horizontal = if (isPermission) 14.dp else 0.dp, vertical = 8.dp)) {
             Text(
@@ -375,6 +357,7 @@ private fun UpdateSection(
     onCheckForUpdate: () -> Unit,
     onShowUpdatePrompt: () -> Unit,
 ) {
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
     val phase = update.phase
     val status = when (phase) {
         UpdatePhase.IDLE -> stringResource(
@@ -429,8 +412,8 @@ private fun UpdateSection(
     )
     val buttonModifier = Modifier
         .fillMaxWidth()
-        .height(54.dp)
-    val buttonShape = RoundedCornerShape(50)
+        .height(48.dp)
+    val buttonShape = RoundedCornerShape(14.dp)
     if (canShowPrompt) {
         Button(
             onClick = onShowUpdatePrompt,
@@ -438,17 +421,17 @@ private fun UpdateSection(
             modifier = buttonModifier,
             shape = buttonShape,
         ) {
-            Text(buttonText)
+            Text(buttonText, style = MaterialTheme.typography.titleMedium)
         }
     } else {
-        OutlinedButton(
+        TextButton(
             onClick = onCheckForUpdate,
             enabled = !busy,
             modifier = buttonModifier,
-            shape = buttonShape,
         ) {
-            Text(buttonText)
+            Text(buttonText, style = MaterialTheme.typography.titleMedium)
         }
+    }
     }
 }
 
