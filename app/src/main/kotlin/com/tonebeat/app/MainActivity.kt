@@ -165,11 +165,11 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
     val active = uiState.training.phase.isActive
 
     Scaffold(
-        containerColor = Color.Transparent,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (!active) {
                 NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp,
                 ) {
                     Destination.entries.forEach { destination ->
@@ -196,16 +196,14 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
                             label = {
                                 Text(
                                     text = stringResource(destination.labelRes),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (selected) {
-                                        FontWeight.Bold
-                                    } else {
-                                        FontWeight.Medium
-                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                indicatorColor = Color.Transparent,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
@@ -215,20 +213,7 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
             }
         },
     ) { innerPadding ->
-        val colors = MaterialTheme.colorScheme
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            colors.primaryContainer.copy(alpha = 0.55f),
-                            colors.background,
-                            colors.tertiaryContainer.copy(alpha = 0.45f),
-                        ),
-                    ),
-                ),
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
             startDestination = Destination.TRAINING.route,

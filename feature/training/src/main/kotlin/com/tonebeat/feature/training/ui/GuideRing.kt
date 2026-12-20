@@ -24,10 +24,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -40,11 +38,10 @@ import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingState
 import com.tonebeat.rhythm.time.MonotonicClock
 import kotlinx.coroutines.isActive
-import kotlin.math.cos
-import kotlin.math.sin
 
-private const val OPEN_SCALE = 0.94f
-private const val CLOSED_SCALE = 0.70f
+private const val OPEN_SCALE = 0.92f
+private const val CLOSED_SCALE = 0.62f
+private const val ORB_FACTOR = 0.74f
 
 @Composable
 fun GuideRing(
@@ -77,10 +74,9 @@ fun GuideRing(
                     .coerceIn(0f, 1f)
                 if (!reduceMotion) {
                     progress.floatValue = fraction
-                    val openness = opennessFor(phase, fraction, reduceMotion = false)
-                    val ratio = ((openness - CLOSED_SCALE) / (OPEN_SCALE - CLOSED_SCALE))
-                        .coerceIn(0f, 1f)
-                    textScale.floatValue = 0.94f + 0.06f * ratio
+                    val ratio = ((opennessFor(phase, fraction, false) - CLOSED_SCALE) /
+                        (OPEN_SCALE - CLOSED_SCALE)).coerceIn(0f, 1f)
+                    textScale.floatValue = 0.96f + 0.04f * ratio
                 }
                 val seconds = ((training.phaseEndsAtMs - now + 999L) / 1000L)
                     .coerceAtLeast(0L)
@@ -95,24 +91,18 @@ fun GuideRing(
 
     val phaseLabel = stringResource(phase.labelRes())
     val description = if (active) {
-        stringResource(
-            R.string.ring_content_description,
-            phaseLabel,
-            remainingSeconds.intValue,
-        )
+        stringResource(R.string.ring_content_description, phaseLabel, remainingSeconds.intValue)
     } else {
         phaseLabel
     }
     val colors = MaterialTheme.colorScheme
-    val targetPhaseColor = phaseColor(phase, colors)
     val phaseColor by animateColorAsState(
-        targetValue = targetPhaseColor,
-        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 450),
+        targetValue = phaseColor(phase, colors),
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 250),
         label = "phaseColor",
     )
-    val trackColor = colors.onSurface.copy(alpha = 0.10f)
-    val surfaceColor = colors.surface
-    val overlayColor = colors.onSurface
+    val trackColor = colors.outlineVariant
+    val secondaryLabel = colors.onSurfaceVariant
 
     Box(
         modifier = modifier.clearAndSetSemantics { contentDescription = description },
@@ -120,74 +110,23 @@ fun GuideRing(
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val fraction = progress.floatValue
-            val maxRadius = size.minDimension / 2f - 12.dp.toPx()
+            val maxRadius = size.minDimension / 2f - 7.dp.toPx()
             val center = Offset(size.width / 2f, size.height / 2f)
 
-            // Ambient halo behind the whole ring so the orb reads as the
-            // visual anchor of the screen, not a thin outline.
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        phaseColor.copy(alpha = 0.30f),
-                        phaseColor.copy(alpha = 0.10f),
-                        Color.Transparent,
-                    ),
-                    center = center,
-                    radius = maxRadius * 1.12f,
-                ),
-                radius = maxRadius * 1.12f,
-                center = center,
-            )
-
-            // Minute ticks around the dial.
-            val tickOuter = maxRadius + 9.dp.toPx()
-            repeat(60) { index ->
-                val angle = Math.toRadians((index * 6 - 90).toDouble())
-                val major = index % 5 == 0
-                val tickInner = tickOuter - if (major) 9.dp.toPx() else 5.dp.toPx()
-                drawLine(
-                    color = phaseColor.copy(alpha = if (major) 0.55f else 0.25f),
-                    start = Offset(
-                        center.x + tickInner * cos(angle).toFloat(),
-                        center.y + tickInner * sin(angle).toFloat(),
-                    ),
-                    end = Offset(
-                        center.x + tickOuter * cos(angle).toFloat(),
-                        center.y + tickOuter * sin(angle).toFloat(),
-                    ),
-                    strokeWidth = if (major) 2.5.dp.toPx() else 1.5.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
-            }
-
-            // Thick track the progress arc rides on.
             drawCircle(
                 color = trackColor,
                 radius = maxRadius,
                 center = center,
-                style = Stroke(width = 14.dp.toPx()),
-            )
-            drawCircle(
-                color = phaseColor.copy(alpha = 0.35f),
-                radius = maxRadius * 0.80f,
-                center = center,
-                style = Stroke(
-                    width = 1.5.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(
-                        floatArrayOf(2.dp.toPx(), 7.dp.toPx()),
-                    ),
-                ),
+                style = Stroke(width = 4.dp.toPx()),
             )
 
             val openness = opennessFor(phase, fraction, reduceMotion)
-            val orbRadius = maxRadius * openness
+            val orbRadius = maxRadius * ORB_FACTOR * openness
 
-            // Breathing orb: saturated core fading out, crisp boundary ring.
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        phaseColor.copy(alpha = 0.55f),
-                        phaseColor.copy(alpha = 0.28f),
+                        phaseColor.copy(alpha = 0.20f),
                         phaseColor.copy(alpha = 0.06f),
                     ),
                     center = center,
@@ -197,67 +136,22 @@ fun GuideRing(
                 center = center,
             )
             drawCircle(
-                color = phaseColor,
+                color = phaseColor.copy(alpha = 0.55f),
                 radius = orbRadius,
                 center = center,
-                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round),
+                style = Stroke(width = 1.5.dp.toPx()),
             )
 
-            if (active) {
-                val remainingFraction = (1f - fraction).coerceIn(0f, 1f)
-                val sweep = 360f * remainingFraction
+            val sweep = if (active) 360f * (1f - fraction).coerceIn(0f, 1f) else 360f
+            if (sweep > 0.5f) {
                 drawArc(
-                    brush = Brush.sweepGradient(
-                        colors = listOf(
-                            phaseColor,
-                            lerp(phaseColor, surfaceColor, 0.45f),
-                            phaseColor,
-                        ),
-                        center = center,
-                    ),
+                    color = if (active) phaseColor else phaseColor.copy(alpha = 0.9f),
                     startAngle = -90f,
                     sweepAngle = sweep,
                     useCenter = false,
                     topLeft = Offset(center.x - maxRadius, center.y - maxRadius),
                     size = Size(maxRadius * 2f, maxRadius * 2f),
-                    style = Stroke(width = 14.dp.toPx(), cap = StrokeCap.Round),
-                )
-                // Bright head dot at the leading edge of the arc.
-                val headAngle = Math.toRadians((-90f + sweep).toDouble())
-                drawCircle(
-                    color = surfaceColor,
-                    radius = 5.dp.toPx(),
-                    center = Offset(
-                        center.x + maxRadius * cos(headAngle).toFloat(),
-                        center.y + maxRadius * sin(headAngle).toFloat(),
-                    ),
-                )
-                drawCircle(
-                    color = phaseColor,
-                    radius = 3.dp.toPx(),
-                    center = Offset(
-                        center.x + maxRadius * cos(headAngle).toFloat(),
-                        center.y + maxRadius * sin(headAngle).toFloat(),
-                    ),
-                )
-            } else {
-                // Idle / complete: full gradient ring so the hero still pops.
-                drawArc(
-                    brush = Brush.sweepGradient(
-                        colors = listOf(
-                            colors.primary,
-                            colors.tertiary,
-                            colors.secondary,
-                            colors.primary,
-                        ),
-                        center = center,
-                    ),
-                    startAngle = -90f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - maxRadius, center.y - maxRadius),
-                    size = Size(maxRadius * 2f, maxRadius * 2f),
-                    style = Stroke(width = 14.dp.toPx(), cap = StrokeCap.Round),
+                    style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
         }
@@ -279,9 +173,9 @@ fun GuideRing(
             if (active) {
                 Text(
                     text = stringResource(R.string.seconds_format, remainingSeconds.intValue),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = overlayColor.copy(alpha = 0.75f),
+                    color = secondaryLabel,
                 )
             }
         }
@@ -294,18 +188,18 @@ private fun opennessFor(
     reduceMotion: Boolean,
 ): Float = when (phase) {
     TrainingPhase.CONTRACT -> when {
-        reduceMotion -> 0.82f
+        reduceMotion -> 0.76f
         else -> OPEN_SCALE + (CLOSED_SCALE - OPEN_SCALE) * fraction
     }
 
     TrainingPhase.HOLD -> CLOSED_SCALE
     TrainingPhase.RELAX -> when {
-        reduceMotion -> 0.84f
+        reduceMotion -> 0.78f
         else -> CLOSED_SCALE + (OPEN_SCALE - CLOSED_SCALE) * fraction
     }
 
     TrainingPhase.COMPLETE -> OPEN_SCALE
-    TrainingPhase.IDLE -> 0.88f
+    TrainingPhase.IDLE -> 0.86f
 }
 
 private fun initialRemainingSeconds(training: TrainingState, clock: MonotonicClock): Int {
@@ -345,5 +239,5 @@ fun phaseColor(
     TrainingPhase.HOLD -> colors.primary
     TrainingPhase.RELAX -> colors.tertiary
     TrainingPhase.COMPLETE -> colors.primary
-    TrainingPhase.IDLE -> colors.primary.copy(alpha = 0.85f)
+    TrainingPhase.IDLE -> colors.primary
 }

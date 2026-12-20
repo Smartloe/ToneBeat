@@ -1,10 +1,9 @@
 package com.tonebeat.feature.training.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,7 +33,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -43,7 +40,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.tonebeat.feature.training.R
 import com.tonebeat.feature.training.ToneBeatUiState
 import com.tonebeat.rhythm.model.PresetId
@@ -51,6 +47,9 @@ import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingPreset
 import com.tonebeat.rhythm.model.TrainingState
 import com.tonebeat.rhythm.time.MonotonicClock
+
+private val CardShape = RoundedCornerShape(16.dp)
+private val ControlShape = RoundedCornerShape(14.dp)
 
 @Composable
 fun TrainingScreen(
@@ -111,11 +110,12 @@ private fun IdleContent(
     modifier: Modifier = Modifier,
 ) {
     val selected = uiState.selectedPresetId
+    val selectedBackground = if (isSystemInDarkTheme()) Color(0xFF3A3A3C) else Color.White
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -125,73 +125,61 @@ private fun IdleContent(
             Text(
                 text = stringResource(R.string.home_brand),
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onBackground,
             )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.tertiary,
-                            ),
-                        ),
-                    ),
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
             ) {
                 Text(
                     text = stringResource(R.string.home_today_format, uiState.stats.todaySessions),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
         }
         Spacer(Modifier.height(16.dp))
 
-        Row(
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            PresetChoice(
-                title = stringResource(R.string.preset_beginner),
-                timing = shortTiming(TrainingPreset.Beginner),
-                selected = selected == PresetId.BEGINNER,
-                enabled = uiState.settingsLoaded,
-                onClick = { onSelectPreset(PresetId.BEGINNER) },
-                modifier = Modifier.weight(1f),
-            )
-            PresetChoice(
-                title = stringResource(R.string.preset_advanced),
-                timing = shortTiming(TrainingPreset.Advanced),
-                selected = selected == PresetId.ADVANCED,
-                enabled = uiState.settingsLoaded,
-                onClick = { onSelectPreset(PresetId.ADVANCED) },
-                modifier = Modifier.weight(1f),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                SegmentChoice(
+                    title = stringResource(R.string.preset_beginner),
+                    timing = shortTiming(TrainingPreset.Beginner),
+                    selected = selected == PresetId.BEGINNER,
+                    enabled = uiState.settingsLoaded,
+                    selectedBackground = selectedBackground,
+                    onClick = { onSelectPreset(PresetId.BEGINNER) },
+                    modifier = Modifier.weight(1f),
+                )
+                SegmentChoice(
+                    title = stringResource(R.string.preset_advanced),
+                    timing = shortTiming(TrainingPreset.Advanced),
+                    selected = selected == PresetId.ADVANCED,
+                    enabled = uiState.settingsLoaded,
+                    selectedBackground = selectedBackground,
+                    onClick = { onSelectPreset(PresetId.ADVANCED) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
 
-        val heroShape = RoundedCornerShape(40.dp)
-        val heroBrush = Brush.linearGradient(
-            listOf(
-                MaterialTheme.colorScheme.primaryContainer,
-                MaterialTheme.colorScheme.surface,
-                MaterialTheme.colorScheme.tertiaryContainer,
-            ),
-        )
-        Box(
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
             modifier = Modifier
                 .fillMaxWidth()
-                .softShadow(heroShape, 6.dp)
-                .clip(heroShape)
-                .background(heroBrush)
-                .border(
-                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                    heroShape,
-                )
+                .clip(RoundedCornerShape(20.dp))
                 .clickable(
                     role = Role.Button,
                     onClickLabel = stringResource(R.string.start_session),
@@ -206,30 +194,24 @@ private fun IdleContent(
                     training = TrainingState(),
                     clock = clock,
                     modifier = Modifier
-                        .fillMaxWidth(0.80f)
+                        .fillMaxWidth(0.82f)
                         .aspectRatio(1f),
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = onStart,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(62.dp),
-                    shape = RoundedCornerShape(50),
+                        .height(50.dp),
+                    shape = ControlShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 6.dp,
-                        pressedElevation = 2.dp,
-                    ),
                 ) {
                     Text(
                         text = stringResource(R.string.start_session),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp,
+                        style = MaterialTheme.typography.titleMedium,
                     )
                 }
             }
@@ -237,7 +219,7 @@ private fun IdleContent(
         Spacer(Modifier.height(10.dp))
         Text(
             text = stringResource(R.string.idle_hint),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
@@ -249,89 +231,39 @@ private fun IdleContent(
 }
 
 @Composable
-private fun PresetChoice(
+private fun SegmentChoice(
     title: String,
     timing: String,
     selected: Boolean,
     enabled: Boolean,
+    selectedBackground: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(28.dp)
     val colors = MaterialTheme.colorScheme
-    val background = if (selected) {
-        Brush.linearGradient(listOf(colors.primary, colors.tertiary))
-    } else {
-        Brush.linearGradient(listOf(colors.surface, colors.surfaceContainerLow))
-    }
-    val titleColor = if (selected) colors.onPrimary else colors.onSurface
-    val timingColor = if (selected) {
-        colors.onPrimary.copy(alpha = 0.85f)
-    } else {
-        colors.onSurfaceVariant
-    }
     Column(
         modifier = modifier
-            .clip(shape)
-            .background(background)
-            .border(
-                BorderStroke(
-                    if (selected) 2.dp else 1.dp,
-                    if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.6f),
-                ),
-                shape,
-            )
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) selectedBackground else Color.Transparent)
             .selectable(
                 selected = selected,
                 enabled = enabled,
                 onClick = onClick,
                 role = Role.RadioButton,
             )
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = titleColor,
-            )
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (selected) colors.onPrimary else Color.Transparent,
-                    )
-                    .border(
-                        BorderStroke(
-                            2.dp,
-                            if (selected) colors.onPrimary else colors.outline,
-                        ),
-                        CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selected) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(colors.primary),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+        )
         Text(
             text = timing,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = timingColor,
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant,
         )
     }
 }
@@ -355,7 +287,7 @@ private fun ActiveContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 12.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -370,52 +302,35 @@ private fun ActiveContent(
                         preset.reps,
                     ),
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onBackground,
                 )
-                Spacer(Modifier.height(6.dp))
-                RepProgress(
-                    total = preset.reps,
-                    current = training.repIndex,
-                )
+                Spacer(Modifier.height(8.dp))
+                RepProgress(total = preset.reps, current = training.repIndex)
             }
             TextButton(onClick = onCancel) {
                 Text(
                     text = stringResource(R.string.end_training),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
 
-        val cardShape = RoundedCornerShape(40.dp)
-        Box(
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .softShadow(cardShape, 4.dp)
-                .clip(cardShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.surface,
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                        ),
-                    ),
-                )
-                .border(
-                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                    cardShape,
-                ),
-            contentAlignment = Alignment.Center,
+                .weight(1f),
         ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(14.dp),
+                    .padding(16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                val ringSize = minOf(maxWidth, maxHeight) * 0.96f
+                val ringSize = minOf(maxWidth, maxHeight) * 0.98f
                 GuideRing(
                     training = training,
                     clock = clock,
@@ -424,12 +339,11 @@ private fun ActiveContent(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = stringResource(activeCueRes(training.phase)),
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
@@ -444,24 +358,22 @@ private fun RepProgress(
     current: Int,
 ) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(total) { index ->
             val rep = index + 1
-            val color = when {
-                rep < current -> MaterialTheme.colorScheme.primary
-                rep == current -> MaterialTheme.colorScheme.secondary
-                else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-            }
             Box(
                 modifier = Modifier
-                    .size(
-                        width = if (rep == current) 22.dp else 10.dp,
-                        height = 8.dp,
-                    )
-                    .clip(RoundedCornerShape(50))
-                    .background(color),
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (rep <= current) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    ),
             )
         }
     }
@@ -484,7 +396,7 @@ private fun CompleteContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 24.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         GuideRing(
@@ -494,16 +406,12 @@ private fun CompleteContent(
                 .fillMaxWidth(0.62f)
                 .aspectRatio(1f),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(14.dp))
 
-        val statsShape = RoundedCornerShape(28.dp)
         Surface(
-            shape = statsShape,
+            shape = CardShape,
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .softShadow(statsShape, 4.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier
@@ -514,14 +422,13 @@ private fun CompleteContent(
                 CompleteStat(
                     label = stringResource(R.string.complete_reps_label),
                     value = stringResource(R.string.complete_reps_value_format, preset.reps),
-                    highlight = true,
                     modifier = Modifier.weight(1f),
                 )
                 Box(
                     modifier = Modifier
                         .width(1.dp)
-                        .height(42.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                        .height(36.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
                 )
                 CompleteStat(
                     label = stringResource(R.string.complete_duration_label),
@@ -535,32 +442,36 @@ private fun CompleteContent(
             }
         }
         if (uiState.saveFailed || uiState.hasPendingSave) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             SaveStatusBanner(uiState = uiState, onRetrySave = onRetrySave)
         }
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(20.dp))
         Button(
             onClick = onStart,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp),
-            shape = RoundedCornerShape(50),
+                .height(50.dp),
+            shape = ControlShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
         ) {
             Text(
                 text = stringResource(R.string.complete_again),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
             )
         }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(
+        Spacer(Modifier.height(4.dp))
+        TextButton(
             onClick = onCancel,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(50),
+            modifier = Modifier.height(48.dp),
         ) {
-            Text(stringResource(R.string.back_home))
+            Text(
+                text = stringResource(R.string.back_home),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
@@ -570,7 +481,6 @@ private fun CompleteStat(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    highlight: Boolean = false,
 ) {
     Column(
         modifier = modifier,
@@ -578,13 +488,9 @@ private fun CompleteStat(
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
-            color = if (highlight) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
+            color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(2.dp))
         Text(
