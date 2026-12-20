@@ -3,7 +3,7 @@ package com.tonebeat.rhythm.session
 import com.tonebeat.rhythm.engine.TrainingEngine
 import com.tonebeat.rhythm.model.TrainingEffect
 import com.tonebeat.rhythm.model.TrainingInput
-import com.tonebeat.rhythm.model.TrainingPreset
+import com.tonebeat.rhythm.program.TrainingProgram
 import com.tonebeat.rhythm.model.TrainingState
 import com.tonebeat.rhythm.time.MonotonicClock
 import java.util.UUID
@@ -40,10 +40,10 @@ class TrainingSessionDriver(
         runActor()
     }
 
-    fun start(preset: TrainingPreset) {
+    fun start(program: TrainingProgram) {
         commands.trySend(
             TrainingInput.Start(
-                preset = preset,
+                program = program,
                 sessionId = newSessionId(),
                 atMs = clock.nowMs(),
             ),

@@ -3,6 +3,7 @@ package com.tonebeat.app
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -52,7 +53,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         setContent {
             ToneBeatTheme {
                 ToneBeatApp(viewModel)
@@ -162,12 +166,12 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val clock = remember { MonotonicClock { SystemClock.elapsedRealtime() } }
-    val active = uiState.training.phase.isActive
+    val immersive = uiState.training.phase.isActive || uiState.countdown > 0
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (!active) {
+            if (!immersive) {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp,
@@ -223,10 +227,7 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
                 TrainingScreen(
                     uiState = uiState,
                     clock = clock,
-                    onSelectPreset = viewModel::selectPreset,
-                    onSelectMode = viewModel::selectMode,
                     onStart = viewModel::startTraining,
-                    onLaneTap = viewModel::onLaneTap,
                     onCancel = viewModel::cancelTraining,
                     onRetrySave = viewModel::retrySave,
                 )

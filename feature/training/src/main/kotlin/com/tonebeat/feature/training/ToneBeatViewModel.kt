@@ -15,13 +15,9 @@ import com.tonebeat.data.update.UpdateInfo
 import com.tonebeat.data.update.UpdateRepository
 import com.tonebeat.feature.training.sensory.ConfigurableSensoryFeedback
 import com.tonebeat.feature.training.sensory.PlatformSensoryFeedback
-import com.tonebeat.rhythm.game.RhythmGameEngine
-import com.tonebeat.rhythm.game.RhythmGameState
-import com.tonebeat.rhythm.model.PresetId
 import com.tonebeat.rhythm.model.TrainingEffect
-import com.tonebeat.rhythm.model.TrainingModeId
 import com.tonebeat.rhythm.model.TrainingPhase
-import com.tonebeat.rhythm.model.TrainingPreset
+import com.tonebeat.rhythm.program.TrainingPrograms
 import com.tonebeat.rhythm.model.TrainingState
 import com.tonebeat.rhythm.sensory.SensoryFeedback
 import com.tonebeat.rhythm.session.TrainingSessionDriver
@@ -77,9 +73,7 @@ data class UpdateUiState(
 data class ToneBeatUiState(
     val training: TrainingState = TrainingState(),
     val settingsLoaded: Boolean = false,
-    val selectedPresetId: PresetId = PresetId.BEGINNER,
-    val selectedModeId: TrainingModeId = TrainingModeId.FOLLOW,
-    val rhythm: RhythmGameState = RhythmGameState(),
+    val countdown: Int = 0,
     val appVersionName: String = "0.1.0",
     val update: UpdateUiState = UpdateUiState(),
     val settings: SettingsV1 = SettingsV1(),
@@ -94,13 +88,7 @@ data class ToneBeatUiState(
     val hasPendingSave: Boolean = false,
     val reminderNotice: ReminderNotice = ReminderNotice.NONE,
     val settingsWriteFailed: Boolean = false,
-) {
-    val selectedPreset: TrainingPreset
-        get() = TrainingPreset.byId(selectedPresetId)
-
-    val selectedMode: TrainingModeId
-        get() = selectedModeId
-}
+)
 
 class ToneBeatViewModel(
     private val settingsRepository: SettingsRepository,
@@ -134,9 +122,7 @@ class ToneBeatViewModel(
     private val reminderMutex = Mutex()
     private var pendingStart = false
     private var sessionActive = false
-    private var activeRhythmMode = false
-    private val rhythmEngine = RhythmGameEngine()
-    private var rhythmTicker: Job? = null
+    private var countdownJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -153,14 +139,12 @@ class ToneBeatViewModel(
                         current.copy(
                             settings = settings,
                             settingsLoaded = true,
-                            selectedPresetId = PresetId.fromKey(settings.presetId),
-                            selectedModeId = TrainingModeId.fromKey(settings.trainingMode),
                         )
                     }
                 }
                 if (!wasLoaded && pendingStart) {
                     pendingStart = false
-                    driver.start(_uiState.value.selectedPreset)
+                    beginCountdown()
                 }
             }
         }
@@ -173,21 +157,9 @@ class ToneBeatViewModel(
         viewModelScope.launch {
             driver.state.collect { training ->
                 val activeNow = training.phase.isActive
-                if (activeNow && !sessionActive) {
-                    sessionActive = true
-                    activeRhythmMode = _uiState.value.selectedModeId == TrainingModeId.RHYTHM
-                    sensory.onSessionActiveChanged(true, training.preset)
-                    if (activeRhythmMode) startRhythm(training)
-                } else if (!activeNow && sessionActive) {
-                    sessionActive = false
-                    sensory.onSessionActiveChanged(false, training.preset)
-                    if (activeRhythmMode) {
-                        finishRhythm(
-                            completed = training.phase == TrainingPhase.COMPLETE,
-                            nowMs = training.completedAtMs ?: clock.nowMs(),
-                        )
-                    }
-                    activeRhythmMode = false
+                if (activeNow != sessionActive) {
+                    sessionActive = activeNow
+                    sensory.onSessionActiveChanged(activeNow)
                 }
                 _uiState.update { it.copy(training = training) }
             }
@@ -198,74 +170,54 @@ class ToneBeatViewModel(
         }
     }
 
-    fun selectPreset(id: PresetId) {
-        val current = _uiState.value
-        if (!current.settingsLoaded || current.training.phase.isActive) return
-        _uiState.update { it.copy(selectedPresetId = id) }
-        launchSettingsWrite { settingsRepository.setPresetId(id.key) }
-    }
-
-    fun selectMode(mode: TrainingModeId) {
-        val current = _uiState.value
-        if (!current.settingsLoaded || current.training.phase.isActive) return
-        _uiState.update { it.copy(selectedModeId = mode) }
-        launchSettingsWrite { settingsRepository.setTrainingMode(mode.key) }
-    }
-
-    fun onLaneTap(lane: Int) {
-        if (!activeRhythmMode) return
-        val next = rhythmEngine.tap(lane, clock.nowMs())
-        if (next !== _uiState.value.rhythm) {
-            _uiState.update { it.copy(rhythm = next) }
-        }
-    }
-
-    private fun startRhythm(training: TrainingState) {
-        val preset = training.preset ?: return
-        val seed = (training.sessionId ?: "").hashCode().toLong()
-        val initial = rhythmEngine.start(preset, training.sessionStartedAtMs, seed)
-        _uiState.update { it.copy(rhythm = initial) }
-        rhythmTicker?.cancel()
-        rhythmTicker = viewModelScope.launch {
-            while (isActive) {
-                delay(RHYTHM_TICK_MS)
-                val next = rhythmEngine.advanceTo(clock.nowMs())
-                if (next !== _uiState.value.rhythm) {
-                    _uiState.update { it.copy(rhythm = next) }
-                }
-            }
-        }
-    }
-
-    private fun finishRhythm(completed: Boolean, nowMs: Long) {
-        rhythmTicker?.cancel()
-        rhythmTicker = null
-        val rhythm = if (completed) rhythmEngine.finish(nowMs) else RhythmGameState()
-        _uiState.update { it.copy(rhythm = rhythm) }
-    }
-
     fun startTraining() {
         val current = _uiState.value
-        if (current.training.phase.isActive) return
+        if (current.training.phase.isActive || current.countdown > 0) return
         if (!current.settingsLoaded) {
-            // A tap during the brief disk read is remembered instead of being
-            // dropped, then starts with the saved preset once it arrives.
+            // A tap during the brief disk read is remembered and starts the
+            // countdown once settings arrive.
             pendingStart = true
             return
         }
         pendingStart = false
-        driver.start(current.selectedPreset)
+        beginCountdown()
+    }
+
+    private fun beginCountdown() {
+        countdownJob?.cancel()
+        countdownJob = viewModelScope.launch {
+            var remaining = COUNTDOWN_FROM
+            while (remaining > 0) {
+                _uiState.update { it.copy(countdown = remaining) }
+                delay(1_000L)
+                remaining--
+            }
+            _uiState.update { it.copy(countdown = 0) }
+            if (!_uiState.value.training.phase.isActive) {
+                driver.start(TrainingPrograms.Default)
+            }
+        }
     }
 
     fun cancelTraining() {
         pendingStart = false
+        cancelCountdown()
         driver.cancelSession()
     }
 
     fun onHostStop() {
         pendingStart = false
+        cancelCountdown()
         if (_uiState.value.training.phase.isActive) {
             driver.cancelSession()
+        }
+    }
+
+    private fun cancelCountdown() {
+        countdownJob?.cancel()
+        countdownJob = null
+        if (_uiState.value.countdown != 0) {
+            _uiState.update { it.copy(countdown = 0) }
         }
     }
 
@@ -472,7 +424,7 @@ class ToneBeatViewModel(
     }
 
     companion object {
-        private const val RHYTHM_TICK_MS = 40L
+        private const val COUNTDOWN_FROM = 3
     }
 
     private fun drainSaveQueue() {
@@ -503,8 +455,8 @@ class ToneBeatViewModel(
     }
 
     override fun onCleared() {
-        rhythmTicker?.cancel()
-        rhythmTicker = null
+        countdownJob?.cancel()
+        countdownJob = null
         driver.close()
         if (sensory is PlatformSensoryFeedback) {
             sensory.release()

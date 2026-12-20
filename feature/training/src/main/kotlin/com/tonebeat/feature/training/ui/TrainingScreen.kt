@@ -1,24 +1,22 @@
 package com.tonebeat.feature.training.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,450 +30,86 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tonebeat.feature.training.R
 import com.tonebeat.feature.training.ToneBeatUiState
-import com.tonebeat.rhythm.model.PresetId
-import com.tonebeat.rhythm.game.RhythmGameState
-import com.tonebeat.rhythm.model.TrainingModeId
 import com.tonebeat.rhythm.model.TrainingPhase
-import com.tonebeat.rhythm.model.TrainingPreset
 import com.tonebeat.rhythm.model.TrainingState
+import com.tonebeat.rhythm.program.StageId
+import com.tonebeat.rhythm.program.TrainingProgram
+import com.tonebeat.rhythm.program.TrainingPrograms
 import com.tonebeat.rhythm.time.MonotonicClock
-
-private val CardShape = RoundedCornerShape(16.dp)
-private val ControlShape = RoundedCornerShape(14.dp)
 
 @Composable
 fun TrainingScreen(
     uiState: ToneBeatUiState,
     clock: MonotonicClock,
-    onSelectPreset: (PresetId) -> Unit,
-    onSelectMode: (TrainingModeId) -> Unit,
     onStart: () -> Unit,
-    onLaneTap: (Int) -> Unit,
     onCancel: () -> Unit,
     onRetrySave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val training = uiState.training
     val active = training.phase.isActive
+    val counting = uiState.countdown > 0
     val view = LocalView.current
 
-    DisposableEffect(active) {
-        view.keepScreenOn = active
+    DisposableEffect(active, counting) {
+        view.keepScreenOn = active || counting
         onDispose { view.keepScreenOn = false }
     }
-    BackHandler(enabled = active) { onCancel() }
+    BackHandler(enabled = active || counting) { onCancel() }
 
-    when (training.phase) {
-        TrainingPhase.IDLE -> IdleContent(
-            uiState = uiState,
-            clock = clock,
-            onSelectPreset = onSelectPreset,
-            onSelectMode = onSelectMode,
-            onStart = onStart,
-            onRetrySave = onRetrySave,
-            modifier = modifier,
-        )
-
-        TrainingPhase.COMPLETE -> CompleteContent(
-            uiState = uiState,
-            clock = clock,
-            onStart = onStart,
-            onCancel = onCancel,
-            onRetrySave = onRetrySave,
-            modifier = modifier,
-        )
-
-        else -> if (uiState.selectedModeId == TrainingModeId.RHYTHM) {
-            RhythmActiveContent(
-                training = training,
-                preset = training.preset ?: uiState.selectedPreset,
-                rhythm = uiState.rhythm,
-                clock = clock,
-                onLaneTap = onLaneTap,
-                onCancel = onCancel,
-                modifier = modifier,
-            )
-        } else {
-            ActiveContent(
-                training = training,
-                preset = training.preset ?: uiState.selectedPreset,
-                clock = clock,
-                onCancel = onCancel,
-                modifier = modifier,
-            )
-        }
-    }
-}
-
-@Composable
-private fun IdleContent(
-    uiState: ToneBeatUiState,
-    clock: MonotonicClock,
-    onSelectPreset: (PresetId) -> Unit,
-    onSelectMode: (TrainingModeId) -> Unit,
-    onStart: () -> Unit,
-    onRetrySave: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val selected = uiState.selectedPresetId
-    val selectedBackground = if (isSystemInDarkTheme()) Color(0xFF3A3A3C) else Color.White
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(R.string.home_brand),
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
-            ) {
-                Text(
-                    text = stringResource(R.string.home_today_format, uiState.stats.todaySessions),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(2.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                SegmentChoice(
-                    title = stringResource(R.string.mode_follow),
-                    timing = null,
-                    selected = uiState.selectedModeId == TrainingModeId.FOLLOW,
-                    enabled = uiState.settingsLoaded,
-                    selectedBackground = selectedBackground,
-                    onClick = { onSelectMode(TrainingModeId.FOLLOW) },
-                    modifier = Modifier.weight(1f),
-                )
-                SegmentChoice(
-                    title = stringResource(R.string.mode_rhythm),
-                    timing = null,
-                    selected = uiState.selectedModeId == TrainingModeId.RHYTHM,
-                    enabled = uiState.settingsLoaded,
-                    selectedBackground = selectedBackground,
-                    onClick = { onSelectMode(TrainingModeId.RHYTHM) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(2.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                SegmentChoice(
-                    title = stringResource(R.string.preset_beginner),
-                    timing = shortTiming(TrainingPreset.Beginner),
-                    selected = selected == PresetId.BEGINNER,
-                    enabled = uiState.settingsLoaded,
-                    selectedBackground = selectedBackground,
-                    onClick = { onSelectPreset(PresetId.BEGINNER) },
-                    modifier = Modifier.weight(1f),
-                )
-                SegmentChoice(
-                    title = stringResource(R.string.preset_advanced),
-                    timing = shortTiming(TrainingPreset.Advanced),
-                    selected = selected == PresetId.ADVANCED,
-                    enabled = uiState.settingsLoaded,
-                    selectedBackground = selectedBackground,
-                    onClick = { onSelectPreset(PresetId.ADVANCED) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = stringResource(R.string.start_session),
-                    onClick = onStart,
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF031417),
+                        Color(0xFF072528),
+                        Color(0xFF031417),
+                    ),
                 ),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (uiState.selectedModeId == TrainingModeId.RHYTHM) {
-                    RhythmPreview(
-                        modifier = Modifier
-                            .fillMaxWidth(0.82f)
-                            .aspectRatio(1f),
-                    )
-                } else {
-                    GuideRing(
-                        training = TrainingState(),
-                        clock = clock,
-                        modifier = Modifier
-                            .fillMaxWidth(0.82f)
-                            .aspectRatio(1f),
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                Button(
-                    onClick = onStart,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = ControlShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(R.string.start_session),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = stringResource(
-                if (uiState.selectedModeId == TrainingModeId.RHYTHM) {
-                    R.string.idle_hint_rhythm
-                } else {
-                    R.string.idle_hint
-                },
             ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-        if (uiState.saveFailed || uiState.hasPendingSave) {
-            Spacer(Modifier.height(14.dp))
-            SaveStatusBanner(uiState = uiState, onRetrySave = onRetrySave)
-        }
-    }
-}
-
-@Composable
-private fun SegmentChoice(
-    title: String,
-    timing: String?,
-    selected: Boolean,
-    enabled: Boolean,
-    selectedBackground: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) selectedBackground else Color.Transparent)
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                onClick = onClick,
-                role = Role.RadioButton,
-            )
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-        )
-        if (timing != null) {
-            Text(
-                text = timing,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun shortTiming(preset: TrainingPreset): String = stringResource(
-    R.string.preset_short_timing_format,
-    (preset.contractMs / 1000L).toInt(),
-    (preset.holdMs / 1000L).toInt(),
-    (preset.relaxMs / 1000L).toInt(),
-)
-
-@Composable
-private fun ActiveContent(
-    training: TrainingState,
-    preset: TrainingPreset,
-    clock: MonotonicClock,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column {
-                Text(
-                    text = stringResource(
-                        R.string.training_rep_format,
-                        training.repIndex,
-                        preset.reps,
-                    ),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(8.dp))
-                RepProgress(total = preset.reps, current = training.repIndex)
-            }
-            TextButton(onClick = onCancel) {
-                Text(
-                    text = stringResource(R.string.end_training),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                val ringSize = minOf(maxWidth, maxHeight) * 0.98f
-                GuideRing(
-                    training = training,
-                    clock = clock,
-                    modifier = Modifier.size(ringSize),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = stringResource(activeCueRes(training.phase)),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp),
-        )
-    }
-}
-
-
-@Composable
-private fun RhythmActiveContent(
-    training: TrainingState,
-    preset: TrainingPreset,
-    rhythm: RhythmGameState,
-    clock: MonotonicClock,
-    onLaneTap: (Int) -> Unit,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column {
-                Text(
-                    text = stringResource(
-                        R.string.training_rep_format,
-                        training.repIndex,
-                        preset.reps,
-                    ),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(8.dp))
-                RepProgress(total = preset.reps, current = training.repIndex)
-            }
-            TextButton(onClick = onCancel) {
-                Text(
-                    text = stringResource(R.string.end_training),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-
-        val boardShape = RoundedCornerShape(16.dp)
-        Surface(
-            shape = boardShape,
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(boardShape),
-        ) {
-            RhythmBoard(
-                state = rhythm,
+        when {
+            active -> ActiveContent(
+                training = training,
                 clock = clock,
-                onLaneTap = onLaneTap,
+                onCancel = onCancel,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            training.phase == TrainingPhase.COMPLETE -> CompleteContent(
+                uiState = uiState,
+                onStart = onStart,
+                onCancel = onCancel,
+                onRetrySave = onRetrySave,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            counting -> CountdownContent(
+                countdown = uiState.countdown,
+                onCancel = onCancel,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            else -> IdleContent(
+                uiState = uiState,
+                onStart = onStart,
+                onRetrySave = onRetrySave,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -483,43 +117,387 @@ private fun RhythmActiveContent(
 }
 
 @Composable
-private fun RepProgress(
-    total: Int,
-    current: Int,
+private fun ImmersiveHeader(
+    trailing: @Composable () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        repeat(total) { index ->
-            val rep = index + 1
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (rep <= current) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    ),
+                    .width(8.dp)
+                    .height(8.dp)
+                    .background(colors.primary, CircleShape),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.home_brand),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.primary,
             )
         }
+        trailing()
+    }
+}
+
+@Composable
+private fun IdleContent(
+    uiState: ToneBeatUiState,
+    onStart: () -> Unit,
+    onRetrySave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ImmersiveHeader {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = colors.surfaceContainerHigh.copy(alpha = 0.8f),
+            ) {
+                Text(
+                    text = stringResource(R.string.immersive_duration_pill),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(
+            text = stringResource(R.string.home_title),
+            style = MaterialTheme.typography.headlineLarge,
+            color = colors.onBackground,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.home_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(20.dp))
+        GlowRing(
+            number = "50",
+            caption = "次",
+            accent = colors.primary,
+            modifier = Modifier
+                .width(190.dp)
+                .height(190.dp),
+        )
+        Spacer(Modifier.height(22.dp))
+        StageCards(TrainingPrograms.Default)
+        Spacer(Modifier.height(22.dp))
+        Button(
+            onClick = onStart,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(28.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colors.primary,
+                contentColor = colors.onPrimary,
+            ),
+        ) {
+            Text(
+                text = stringResource(R.string.home_start),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.home_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.home_today_format, uiState.stats.todaySessions),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.primary.copy(alpha = 0.85f),
+        )
+        if (uiState.saveFailed || uiState.hasPendingSave) {
+            Spacer(Modifier.height(12.dp))
+            SaveStatusBanner(uiState = uiState, onRetrySave = onRetrySave)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.disclaimer_short),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant.copy(alpha = 0.75f),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun CountdownContent(
+    countdown: Int,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            TextButton(onClick = onCancel) {
+                Text(
+                    text = stringResource(R.string.countdown_cancel),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.countdown_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = colors.onBackground,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.countdown_sub),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.weight(1f))
+        GlowRing(
+            number = countdown.toString(),
+            caption = "准备",
+            accent = colors.primary,
+            modifier = Modifier
+                .width(220.dp)
+                .height(220.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        StageCards(TrainingPrograms.Default)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = stringResource(R.string.home_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun StageCards(program: TrainingProgram) {
+    val colors = MaterialTheme.colorScheme
+    val titles = listOf(R.string.stage_slow_title, R.string.stage_fast_title, R.string.stage_hold_title)
+    val shorts = listOf(R.string.stage_slow_short, R.string.stage_fast_short, R.string.stage_hold_short)
+    val descriptions = listOf(R.string.stage_slow_desc, R.string.stage_fast_desc, R.string.stage_hold_desc)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        program.stages.forEachIndexed { index, stage ->
+            val accent = stageColor(stage.id, colors)
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .background(colors.surfaceContainer.copy(alpha = 0.82f), shape)
+                    .border(1.dp, accent.copy(alpha = 0.35f), shape)
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "0${index + 1} · ${stringResource(shorts[index])}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = accent,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(titles[index]),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(descriptions[index]),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveContent(
+    training: TrainingState,
+    clock: MonotonicClock,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val program = training.program ?: TrainingPrograms.Default
+    val cursor = program.cursorFor(training.globalRep.coerceAtLeast(1))
+    val stage = cursor.stage
+    val isLift = training.phase == TrainingPhase.LIFT
+    val accent = if (isLift) stageColor(stage.id, colors) else colors.primary
+    val phaseTitleRes = when {
+        !isLift -> R.string.phase_release
+        stage.id == StageId.SLOW -> R.string.phase_lift_slow
+        stage.id == StageId.QUICK -> R.string.phase_lift_fast
+        else -> R.string.phase_lift_hold
+    }
+    val phaseSubRes = when {
+        !isLift -> R.string.phase_sub_release
+        stage.id == StageId.SLOW -> R.string.phase_sub_slow_lift
+        stage.id == StageId.QUICK -> R.string.phase_sub_fast_lift
+        else -> R.string.phase_sub_hold_lift
+    }
+    val cueRes = when {
+        !isLift -> R.string.cue_release
+        stage.id == StageId.SLOW -> R.string.cue_lift_slow
+        stage.id == StageId.QUICK -> R.string.cue_lift_fast
+        else -> R.string.cue_lift_hold
+    }
+    val captionRes = if (isLift) R.string.figure_caption_lift else R.string.figure_caption_release
+
+    Column(
+        modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ImmersiveHeader {
+            TextButton(onClick = onCancel) {
+                Text(
+                    text = stringResource(R.string.end_training),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        }
+        StageProgressRow(
+            program = program,
+            currentRep = training.globalRep,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = stringResource(
+                R.string.stage_index_format,
+                cursor.stageIndex + 1,
+                stringResource(stageTitleRes(stage.id)),
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            color = accent,
+        )
+        Text(
+            text = stringResource(
+                R.string.training_counter_format,
+                training.globalRep,
+                program.totalReps,
+            ),
+            style = MaterialTheme.typography.headlineLarge.copy(
+                fontSize = 46.sp,
+                lineHeight = 52.sp,
+            ),
+            color = colors.onBackground,
+        )
+        Text(
+            text = stringResource(phaseTitleRes),
+            style = MaterialTheme.typography.headlineSmall,
+            color = accent,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = stringResource(phaseSubRes),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            LiftTrack(
+                training = training,
+                clock = clock,
+                modifier = Modifier
+                    .fillMaxWidth(0.46f)
+                    .fillMaxHeight(),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(92.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(captionRes),
+                style = MaterialTheme.typography.labelMedium,
+                color = accent,
+                modifier = Modifier.width(52.dp),
+            )
+            SeatedFigure(
+                phase = training.phase,
+                stageId = stage.id,
+                clock = clock,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(92.dp),
+            )
+            Spacer(Modifier.width(52.dp))
+        }
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = accent.copy(alpha = 0.16f),
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+        ) {
+            Text(
+                text = stringResource(cueRes),
+                style = MaterialTheme.typography.titleMedium,
+                color = accent,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.footer_hidden),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant.copy(alpha = 0.8f),
+        )
     }
 }
 
 @Composable
 private fun CompleteContent(
     uiState: ToneBeatUiState,
-    clock: MonotonicClock,
     onStart: () -> Unit,
     onCancel: () -> Unit,
     onRetrySave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.colorScheme
     val training = uiState.training
-    val preset = training.preset ?: uiState.selectedPreset
+    val program = training.program ?: TrainingPrograms.Default
     val durationSeconds = ((training.completedAtMs ?: 0L) - training.sessionStartedAtMs)
         .coerceAtLeast(0L) / 1000L
     val durationText = stringResource(
@@ -527,79 +505,75 @@ private fun CompleteContent(
         (durationSeconds / 60L).toInt(),
         (durationSeconds % 60L).toInt(),
     )
-    val isRhythmResult = uiState.selectedModeId == TrainingModeId.RHYTHM && uiState.rhythm.finished
     Column(
         modifier = modifier
-            .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (isRhythmResult) {
-            Spacer(Modifier.height(8.dp))
-            RhythmResultCard(
-                rhythm = uiState.rhythm,
-                durationText = durationText,
-            )
-        } else {
-            GuideRing(
-                training = training,
-                clock = clock,
-                modifier = Modifier
-                    .fillMaxWidth(0.62f)
-                    .aspectRatio(1f),
-            )
-            Spacer(Modifier.height(14.dp))
-
-            Surface(
-                shape = CardShape,
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth(),
+        GlowRing(
+            number = program.totalReps.toString(),
+            caption = "次",
+            accent = colors.primary,
+            modifier = Modifier
+                .width(200.dp)
+                .height(200.dp),
+        )
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = stringResource(R.string.complete_title_immersive),
+            style = MaterialTheme.typography.headlineMedium,
+            color = colors.onBackground,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.complete_sub_immersive),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(18.dp))
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = colors.surfaceContainer.copy(alpha = 0.85f),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CompleteStat(
-                        label = stringResource(R.string.complete_reps_label),
-                        value = stringResource(R.string.complete_reps_value_format, preset.reps),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(36.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant),
-                    )
-                    CompleteStat(
-                        label = stringResource(R.string.complete_duration_label),
-                        value = durationText,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.complete_duration_line_format, durationText),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.home_today_format, uiState.stats.todaySessions),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                )
             }
         }
         if (uiState.saveFailed || uiState.hasPendingSave) {
             Spacer(Modifier.height(12.dp))
             SaveStatusBanner(uiState = uiState, onRetrySave = onRetrySave)
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         Button(
             onClick = onStart,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
-            shape = ControlShape,
+                .height(54.dp),
+            shape = RoundedCornerShape(27.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+                containerColor = colors.primary,
+                contentColor = colors.onPrimary,
             ),
         ) {
             Text(
                 text = stringResource(R.string.complete_again),
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
             )
         }
         Spacer(Modifier.height(4.dp))
@@ -610,117 +584,83 @@ private fun CompleteContent(
             Text(
                 text = stringResource(R.string.back_home),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = colors.primary,
             )
         }
-    }
-}
-
-
-@Composable
-private fun RhythmResultCard(
-    rhythm: RhythmGameState,
-    durationText: String,
-) {
-    Surface(
-        shape = CardShape,
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = stringResource(R.string.rhythm_result_score_label),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = rhythm.score.toString(),
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CompleteStat(
-                    label = stringResource(R.string.rhythm_perfect_label),
-                    value = rhythm.perfect.toString(),
-                    modifier = Modifier.weight(1f),
-                )
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(30.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant),
-                )
-                CompleteStat(
-                    label = stringResource(R.string.rhythm_good_label),
-                    value = rhythm.good.toString(),
-                    modifier = Modifier.weight(1f),
-                )
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(30.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant),
-                )
-                CompleteStat(
-                    label = stringResource(R.string.rhythm_miss_label),
-                    value = rhythm.miss.toString(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(
-                    R.string.rhythm_max_combo_time_format,
-                    rhythm.maxCombo,
-                    durationText,
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.disclaimer_short),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant.copy(alpha = 0.75f),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
 @Composable
-private fun CompleteStat(
-    label: String,
-    value: String,
+private fun GlowRing(
+    number: String,
+    caption: String,
+    accent: Color,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val colors = MaterialTheme.colorScheme
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension / 2f - 10.dp.toPx()
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(accent.copy(alpha = 0.22f), Color.Transparent),
+                    center = center,
+                    radius = radius * 1.08f,
+                ),
+                radius = radius * 1.08f,
+                center = center,
+            )
+            drawCircle(
+                color = accent.copy(alpha = 0.25f),
+                radius = radius,
+                center = center,
+                style = Stroke(width = 2.dp.toPx()),
+            )
+            drawArc(
+                color = accent,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2f, radius * 2f),
+                style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+            )
+            drawCircle(
+                color = accent.copy(alpha = 0.4f),
+                radius = radius * 0.78f,
+                center = center,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = number,
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontSize = 64.sp,
+                    lineHeight = 68.sp,
+                ),
+                fontWeight = FontWeight.Bold,
+                color = accent,
+            )
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+            )
+        }
     }
 }
 
-private fun activeCueRes(phase: TrainingPhase): Int = when (phase) {
-    TrainingPhase.CONTRACT -> R.string.instruction_contract
-    TrainingPhase.HOLD -> R.string.instruction_hold
-    TrainingPhase.RELAX -> R.string.instruction_relax
-    else -> R.string.phase_idle
+private fun stageTitleRes(stageId: StageId): Int = when (stageId) {
+    StageId.SLOW -> R.string.stage_slow_title
+    StageId.QUICK -> R.string.stage_fast_title
+    StageId.LONG_HOLD -> R.string.stage_hold_title
 }

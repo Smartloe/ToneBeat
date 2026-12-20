@@ -1,10 +1,12 @@
 package com.tonebeat.rhythm.model
 
+import com.tonebeat.rhythm.program.TrainingProgram
+
 sealed interface TrainingInput {
     val atMs: Long
 
     data class Start(
-        val preset: TrainingPreset,
+        val program: TrainingProgram,
         val sessionId: String,
         override val atMs: Long,
     ) : TrainingInput
@@ -21,7 +23,6 @@ sealed interface TrainingEffect {
 
     data class Completed(
         val sessionId: String,
-        val preset: TrainingPreset,
         val totalReps: Int,
         val durationMs: Long,
     ) : TrainingEffect
