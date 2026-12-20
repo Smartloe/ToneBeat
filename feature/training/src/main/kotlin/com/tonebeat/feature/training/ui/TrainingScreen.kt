@@ -92,17 +92,17 @@ fun TrainingScreen(
                 modifier = Modifier.fillMaxSize(),
             )
 
+            counting -> CountdownContent(
+                countdown = uiState.countdown,
+                onCancel = onCancel,
+                modifier = Modifier.fillMaxSize(),
+            )
+
             training.phase == TrainingPhase.COMPLETE -> CompleteContent(
                 uiState = uiState,
                 onStart = onStart,
                 onCancel = onCancel,
                 onRetrySave = onRetrySave,
-                modifier = Modifier.fillMaxSize(),
-            )
-
-            counting -> CountdownContent(
-                countdown = uiState.countdown,
-                onCancel = onCancel,
                 modifier = Modifier.fillMaxSize(),
             )
 
