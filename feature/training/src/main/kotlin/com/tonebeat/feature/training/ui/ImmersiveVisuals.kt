@@ -103,10 +103,10 @@ fun StageProgressRow(
 }
 
 /**
- * Visual-only 4-lane falling-note board. Notes fall from the top to the
- * bottom judgment line in sync with the engine timeline and glow when they
- * arrive. No input is read and no score is produced; phase timing stays in
- * the engine. The frame loop only updates draw state.
+ * Visual-only single-lane falling-note board. Notes fall down the centered
+ * track to the bottom judgment line in sync with the engine timeline and
+ * glow when they arrive. No input is read and no score is produced; phase
+ * timing stays in the engine. The frame loop only updates draw state.
  */
 @Composable
 fun FallingRhythmStage(
@@ -117,11 +117,10 @@ fun FallingRhythmStage(
     val colors = MaterialTheme.colorScheme
     val reduceMotion = rememberReducedMotion()
     val program = training.program ?: TrainingPrograms.Default
-    val notes = remember(program, training.sessionStartedAtMs, training.sessionId) {
+    val notes = remember(program, training.sessionStartedAtMs) {
         FallingNoteChart.generate(
             program = program,
             startedAtMs = training.sessionStartedAtMs,
-            seed = training.sessionStartedAtMs xor 0x5DEECE66DL,
         )
     }
     val frameMs = remember { mutableLongStateOf(training.phaseStartedAtMs) }
@@ -205,126 +204,145 @@ private fun DrawScope.drawFallingBoard(
         style = Stroke(width = 1.2.dp.toPx()),
     )
 
-    val side = 10.dp.toPx()
-    val laneGap = 6.dp.toPx()
-    val lanesLeft = side
-    val lanesRight = w - side
-    val laneWidth = ((lanesRight - lanesLeft) - laneGap * (FallingNoteChart.LANE_COUNT - 1)) /
-        FallingNoteChart.LANE_COUNT
+    val laneWidth = minOf(w * 0.54f, 184.dp.toPx())
+    val laneLeft = (w - laneWidth) / 2f
+    val laneRight = laneLeft + laneWidth
+    val centerX = w / 2f
     val laneTop = 0f
-    val laneBottom = h - 10.dp.toPx()
+    val laneBottom = h - 12.dp.toPx()
     val hitY = h - 58.dp.toPx()
-    val noteHeight = 24.dp.toPx()
-    val noteWidth = laneWidth * 0.74f
+    val noteHeight = 26.dp.toPx()
+    val noteWidth = laneWidth * 0.78f
     val travel = (hitY - noteHeight * 0.5f).coerceAtLeast(1f)
-    val noteCorner = CornerRadius(9.dp.toPx())
-    val receptorCorner = CornerRadius(8.dp.toPx())
+    val noteCorner = CornerRadius(10.dp.toPx())
+    val receptorCorner = CornerRadius(9.dp.toPx())
+    val lineStartX = (laneLeft - 18.dp.toPx()).coerceAtLeast(0f)
+    val lineEndX = (laneRight + 18.dp.toPx()).coerceAtMost(w)
 
-    fun laneCenter(lane: Int): Float =
-        lanesLeft + lane * (laneWidth + laneGap) + laneWidth / 2f
-
-    val hitGlow = FloatArray(FallingNoteChart.LANE_COUNT)
-    val holdGlow = FloatArray(FallingNoteChart.LANE_COUNT)
+    var hitGlow = 0f
+    var holdGlow = 0f
     for (note in notes) {
         val age = nowMs - note.hitAtMs
         if (note.holdMs > 0L) {
             if (age in 0 until note.holdMs) {
-                holdGlow[note.lane] = 1f
+                holdGlow = 1f
             }
         } else if (age in 0 until FallingNoteChart.HIT_GLOW_MS) {
             val fade = 1f - age.toFloat() / FallingNoteChart.HIT_GLOW_MS
-            hitGlow[note.lane] = max(hitGlow[note.lane], fade)
+            hitGlow = max(hitGlow, fade)
         }
     }
 
     clipPath(boardPath) {
-        // Lane rails.
-        for (lane in 0 until FallingNoteChart.LANE_COUNT) {
-            val left = lanesLeft + lane * (laneWidth + laneGap)
-            val cx = laneCenter(lane)
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF0D3034).copy(alpha = 0.50f),
-                        Color(0xFF092529).copy(alpha = 0.62f),
-                        Color(0xFF04171A).copy(alpha = 0.88f),
-                    ),
-                    startY = laneTop,
-                    endY = laneBottom,
+        // Soft halo around the single centered lane.
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    phaseAccent.copy(alpha = 0.07f),
+                    Color.Transparent,
                 ),
-                topLeft = Offset(left, laneTop),
-                size = Size(laneWidth, laneBottom - laneTop),
-                cornerRadius = CornerRadius(12.dp.toPx()),
-            )
-            drawRoundRect(
-                color = Color.White.copy(alpha = 0.045f),
-                topLeft = Offset(left, laneTop),
-                size = Size(laneWidth, laneBottom - laneTop),
-                cornerRadius = CornerRadius(12.dp.toPx()),
-                style = Stroke(width = 1.dp.toPx()),
-            )
+                startX = laneLeft - 44.dp.toPx(),
+                endX = laneRight + 44.dp.toPx(),
+            ),
+            topLeft = Offset(laneLeft - 44.dp.toPx(), laneTop),
+            size = Size(laneWidth + 88.dp.toPx(), laneBottom - laneTop),
+        )
+
+        // Side ticks outside the lane.
+        for (step in 0..4) {
+            val y = laneTop + (hitY - laneTop) * (0.16f + step * 0.18f)
             drawLine(
-                color = Color.White.copy(alpha = 0.045f),
-                start = Offset(cx, laneTop + 20.dp.toPx()),
-                end = Offset(cx, hitY - 28.dp.toPx()),
-                strokeWidth = 1.dp.toPx(),
+                color = Color.White.copy(alpha = 0.08f),
+                start = Offset(laneLeft - 12.dp.toPx(), y),
+                end = Offset(laneLeft - 4.dp.toPx(), y),
+                strokeWidth = 1.2.dp.toPx(),
                 cap = StrokeCap.Round,
             )
-            // Subtle depth grid so downward motion reads clearly.
-            for (step in 1..3) {
-                val gridY = laneTop + (hitY - laneTop) * (step * 0.23f)
-                drawLine(
-                    color = Color.White.copy(alpha = 0.035f),
-                    start = Offset(left + 7.dp.toPx(), gridY),
-                    end = Offset(left + laneWidth - 7.dp.toPx(), gridY),
-                    strokeWidth = 1.dp.toPx(),
-                )
-            }
+            drawLine(
+                color = Color.White.copy(alpha = 0.08f),
+                start = Offset(laneRight + 4.dp.toPx(), y),
+                end = Offset(laneRight + 12.dp.toPx(), y),
+                strokeWidth = 1.2.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
         }
 
-        // Empty receptor pads on the judgment line.
-        for (lane in 0 until FallingNoteChart.LANE_COUNT) {
-            val left = laneCenter(lane) - noteWidth / 2f
-            val top = hitY - noteHeight / 2f
-            drawRoundRect(
-                color = Color(0xFF021113).copy(alpha = 0.88f),
-                topLeft = Offset(left, top),
-                size = Size(noteWidth, noteHeight),
-                cornerRadius = receptorCorner,
-            )
-            drawRoundRect(
-                color = phaseAccent.copy(alpha = 0.30f),
-                topLeft = Offset(left, top),
-                size = Size(noteWidth, noteHeight),
-                cornerRadius = receptorCorner,
-                style = Stroke(width = 1.3.dp.toPx()),
+        // The single lane rail.
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color(0xFF0D3034).copy(alpha = 0.50f),
+                    Color(0xFF092529).copy(alpha = 0.62f),
+                    Color(0xFF04171A).copy(alpha = 0.88f),
+                ),
+                startY = laneTop,
+                endY = laneBottom,
+            ),
+            topLeft = Offset(laneLeft, laneTop),
+            size = Size(laneWidth, laneBottom - laneTop),
+            cornerRadius = CornerRadius(16.dp.toPx()),
+        )
+        drawRoundRect(
+            color = phaseAccent.copy(alpha = 0.20f),
+            topLeft = Offset(laneLeft, laneTop),
+            size = Size(laneWidth, laneBottom - laneTop),
+            cornerRadius = CornerRadius(16.dp.toPx()),
+            style = Stroke(width = 1.2.dp.toPx()),
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.045f),
+            start = Offset(centerX, laneTop + 20.dp.toPx()),
+            end = Offset(centerX, hitY - 28.dp.toPx()),
+            strokeWidth = 1.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+        // Subtle depth grid so downward motion reads clearly.
+        for (step in 1..3) {
+            val gridY = laneTop + (hitY - laneTop) * (step * 0.23f)
+            drawLine(
+                color = Color.White.copy(alpha = 0.035f),
+                start = Offset(laneLeft + 9.dp.toPx(), gridY),
+                end = Offset(laneRight - 9.dp.toPx(), gridY),
+                strokeWidth = 1.dp.toPx(),
             )
         }
+
+        // Empty receptor pad on the judgment line.
+        drawRoundRect(
+            color = Color(0xFF021113).copy(alpha = 0.88f),
+            topLeft = Offset(centerX - noteWidth / 2f, hitY - noteHeight / 2f),
+            size = Size(noteWidth, noteHeight),
+            cornerRadius = receptorCorner,
+        )
+        drawRoundRect(
+            color = phaseAccent.copy(alpha = 0.30f),
+            topLeft = Offset(centerX - noteWidth / 2f, hitY - noteHeight / 2f),
+            size = Size(noteWidth, noteHeight),
+            cornerRadius = receptorCorner,
+            style = Stroke(width = 1.3.dp.toPx()),
+        )
 
         // Falling notes; clipped at the judgment line, except active holds
         // whose head stays pinned on the line while the body is consumed.
         clipRect(left = 0f, top = 0f, right = w, bottom = hitY) {
-            for (lane in 0 until FallingNoteChart.LANE_COUNT) {
-                if (holdGlow[lane] > 0f) {
-                    val cx = laneCenter(lane)
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                phaseAccent.copy(alpha = 0.22f),
-                            ),
-                            startY = hitY - 120.dp.toPx(),
-                            endY = hitY,
+            if (holdGlow > 0f) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            phaseAccent.copy(alpha = 0.22f),
                         ),
-                        topLeft = Offset(cx - noteWidth * 0.42f, hitY - 120.dp.toPx()),
-                        size = Size(noteWidth * 0.84f, 120.dp.toPx()),
-                    )
-                }
+                        startY = hitY - 120.dp.toPx(),
+                        endY = hitY,
+                    ),
+                    topLeft = Offset(centerX - noteWidth * 0.42f, hitY - 120.dp.toPx()),
+                    size = Size(noteWidth * 0.84f, 120.dp.toPx()),
+                )
             }
 
             for (note in notes) {
                 val accent = stageColor(note.stageId, colors)
-                val cx = laneCenter(note.lane)
                 val age = nowMs - note.hitAtMs
                 val isHold = note.holdMs > 0L
                 val baseAlpha = if (note.phase == TrainingPhase.LIFT) 1f else 0.76f
@@ -338,7 +356,7 @@ private fun DrawScope.drawFallingBoard(
                         if (isHold) {
                             val bodyHeight = note.holdMs.toFloat() / FallingNoteChart.FALL_MS * travel
                             drawHoldBody(
-                                cx = cx,
+                                cx = centerX,
                                 topY = centerY - noteHeight * 0.5f - bodyHeight,
                                 bottomY = centerY,
                                 width = noteWidth,
@@ -347,7 +365,7 @@ private fun DrawScope.drawFallingBoard(
                             )
                         }
                         drawNoteHead(
-                            center = Offset(cx, centerY),
+                            center = Offset(centerX, centerY),
                             width = noteWidth,
                             height = noteHeight,
                             accent = accent,
@@ -359,7 +377,7 @@ private fun DrawScope.drawFallingBoard(
                     val remainingMs = note.holdMs - age
                     val bodyHeight = remainingMs.toFloat() / FallingNoteChart.FALL_MS * travel
                     drawHoldBody(
-                        cx = cx,
+                        cx = centerX,
                         topY = hitY - bodyHeight,
                         bottomY = hitY,
                         width = noteWidth,
@@ -367,7 +385,7 @@ private fun DrawScope.drawFallingBoard(
                         alpha = 1f,
                     )
                     drawNoteHead(
-                        center = Offset(cx, hitY),
+                        center = Offset(centerX, hitY),
                         width = noteWidth,
                         height = noteHeight,
                         accent = accent,
@@ -389,30 +407,28 @@ private fun DrawScope.drawFallingBoard(
                 startY = hitY - 26.dp.toPx(),
                 endY = hitY + 26.dp.toPx(),
             ),
-            topLeft = Offset(lanesLeft, hitY - 26.dp.toPx()),
-            size = Size(lanesRight - lanesLeft, 52.dp.toPx()),
+            topLeft = Offset(lineStartX, hitY - 26.dp.toPx()),
+            size = Size(lineEndX - lineStartX, 52.dp.toPx()),
         )
         drawLine(
             color = phaseAccent.copy(alpha = 0.20f),
-            start = Offset(lanesLeft, hitY),
-            end = Offset(lanesRight, hitY),
+            start = Offset(lineStartX, hitY),
+            end = Offset(lineEndX, hitY),
             strokeWidth = 10.dp.toPx(),
             cap = StrokeCap.Round,
         )
         drawLine(
             color = phaseAccent.copy(alpha = 0.86f),
-            start = Offset(lanesLeft, hitY),
-            end = Offset(lanesRight, hitY),
+            start = Offset(lineStartX, hitY),
+            end = Offset(lineEndX, hitY),
             strokeWidth = 2.dp.toPx(),
             cap = StrokeCap.Round,
         )
 
-        // Receptor flashes for arrivals and active holds.
-        for (lane in 0 until FallingNoteChart.LANE_COUNT) {
-            val cx = laneCenter(lane)
-            val glow = max(hitGlow[lane], holdGlow[lane])
-            if (glow <= 0f) continue
-            val center = Offset(cx, hitY)
+        // Receptor flash for arrivals and active holds.
+        val glow = max(hitGlow, holdGlow)
+        if (glow > 0f) {
+            val center = Offset(centerX, hitY)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -421,12 +437,12 @@ private fun DrawScope.drawFallingBoard(
                         Color.Transparent,
                     ),
                     center = center,
-                    radius = 52.dp.toPx(),
+                    radius = 56.dp.toPx(),
                 ),
-                radius = 52.dp.toPx(),
+                radius = 56.dp.toPx(),
                 center = center,
             )
-            val left = cx - noteWidth / 2f
+            val left = centerX - noteWidth / 2f
             val top = hitY - noteHeight / 2f
             drawRoundRect(
                 color = phaseAccent.copy(alpha = 0.34f * glow),
@@ -445,23 +461,18 @@ private fun DrawScope.drawFallingBoard(
 
         // Expanding arrival rings (regular notes and hold endings).
         for (note in notes) {
-            val c = laneCenter(note.lane)
             val accent = stageColor(note.stageId, colors)
-            val arrivals = if (note.holdMs > 0L) {
-                intArrayOf(0, 1)
-            } else {
-                intArrayOf(0)
-            }
-            for (index in arrivals) {
+            val arrivalCount = if (note.holdMs > 0L) 2 else 1
+            for (index in 0 until arrivalCount) {
                 val arrivalAt = note.hitAtMs + if (index == 1) note.holdMs else 0L
                 val age = nowMs - arrivalAt
                 if (age in 0 until FallingNoteChart.HIT_GLOW_MS) {
                     val fraction = age.toFloat() / FallingNoteChart.HIT_GLOW_MS
-                    val radius = noteWidth * 0.42f + fraction * 20.dp.toPx()
+                    val radius = noteWidth * 0.42f + fraction * 22.dp.toPx()
                     drawCircle(
                         color = accent.copy(alpha = (1f - fraction) * 0.62f),
                         radius = radius,
-                        center = Offset(c, hitY),
+                        center = Offset(centerX, hitY),
                         style = Stroke(width = 2.2.dp.toPx() * (1f - 0.55f * fraction)),
                     )
                 }
@@ -530,7 +541,7 @@ private fun DrawScope.drawHoldBody(
     val bodyWidth = width * 0.78f
     val topLeft = Offset(cx - bodyWidth / 2f, topY)
     val bodyHeight = bottomY - topY
-    val corner = CornerRadius(8.dp.toPx())
+    val corner = CornerRadius(9.dp.toPx())
     drawRoundRect(
         brush = Brush.verticalGradient(
             colors = listOf(
