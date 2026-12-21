@@ -111,10 +111,10 @@
     <string name="dialog_cancel">取消</string>
 
     <string name="immersive_duration_pill">约 1 分钟</string>
-    <string name="home_title">混合节奏 · 50 次</string>
-    <string name="home_subtitle">滑块落到判定线时收紧，跟着鼓点完成 50 次</string>
+    <string name="home_title">混合节奏</string>
+    <string name="home_subtitle">滑块到线收紧 · 跟着节拍完成</string>
     <string name="home_start">开始练习</string>
-    <string name="home_hint">开始后 3-2-1 倒计时 · 无需操作屏幕</string>
+    <string name="home_hint">3-2-1 倒计时 · 无需操作屏幕</string>
     <string name="kind_fast_label">快收</string>
     <string name="kind_medium_label">中等</string>
     <string name="kind_long_label">长保持</string>
@@ -123,12 +123,12 @@
     <string name="kind_long_card_title">长滑块</string>
     <string name="kind_card_desc_format">%1$d 次 · %2$d 秒</string>
     <string name="kind_active_format">%1$s · %2$s</string>
-    <string name="countdown_title">节拍提拉 50 次</string>
+    <string name="countdown_title">节拍提拉 · 50 次</string>
     <string name="countdown_sub">上半身放松 · 呼气上提 · 吸气放松</string>
     <string name="phase_lift_fast">快收收紧 ↑</string>
-    <string name="phase_lift_medium">收紧上提 ↑</string>
+    <string name="phase_lift_medium">中等收紧 ↑</string>
     <string name="phase_lift_long">长保持收紧 ↑</string>
-    <string name="phase_release">自然放松 · 顺畅呼吸</string>
+    <string name="phase_release">自然放松</string>
     <string name="phase_sub_medium">稳住节拍 · 均匀呼吸</string>
     <string name="phase_sub_fast">短促收紧 · 快速放松</string>
     <string name="phase_sub_long">长保持：稳住，别憋气</string>
@@ -147,8 +147,9 @@
     <string name="footer_hidden">跟随节拍进行 · 保持自然呼吸</string>
     <string name="falling_stage_description">单轨下落节拍轨道，%1$s，%2$s</string>
     <string name="disclaimer_short">仅作节奏提示，不构成医疗建议</string>
-    <string name="complete_title_immersive">50 次完成</string>
+    <string name="complete_title_immersive">这一轮完成了</string>
     <string name="complete_sub_immersive">这一轮结束了</string>
     <string name="complete_duration_line_format">本轮用时 %1$s</string>
+    <string name="complete_summary_format">用时 %1$s · 今日 %2$d 组</string>
     <string name="countdown_cancel">取消</string>
 </resources>
