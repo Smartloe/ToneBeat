@@ -25,7 +25,7 @@
     <string name="rhythm_result_score_label">节奏得分</string>
     <string name="rhythm_max_combo_time_format">最大连击 %1$d · 用时 %2$s</string>
     <string name="training_rep_format">%1$d / %2$d</string>
-    <string name="end_training">结束</string>
+    <string name="end_training">结束 / END</string>
     <string name="seconds_format">%1$d 秒</string>
 
     <string name="instruction_contract">跟着收紧</string>
@@ -111,9 +111,25 @@
     <string name="dialog_cancel">取消</string>
 
     <string name="immersive_duration_pill">约 1 分 30 秒</string>
+    <string name="home_total_label">TOTAL / 本轮次数</string>
+    <string name="home_total_unit">次</string>
+    <string name="kind_spec_format">%1$d 次 · %2$ss 收紧 + %3$ss 放松</string>
+    <string name="countdown_ready_label">GET READY / 准备开始</string>
+    <string name="status_clench_fast">聚力 · 快收</string>
+    <string name="status_clench_medium">聚力 · 收紧</string>
+    <string name="status_clench_long">聚力 · 保持</string>
+    <string name="status_release">舒缓 · 放松</string>
+    <string name="hud_remaining_label">REMAINING / 剩余</string>
+    <string name="hud_rep_label">REP</string>
+    <string name="hud_next_label">UPCOMING / 下一节律</string>
+    <string name="hud_pace_label">PACE / 流速</string>
+    <string name="hud_pace_value">AUTO · 无需触屏</string>
+    <string name="cue_next_format">%1$s · %2$s 秒</string>
+    <string name="cue_next_done">本轮即将完成</string>
+    <string name="complete_kicker">COMPLETED / 本轮完成</string>
     <string name="home_title">混合节奏</string>
     <string name="home_subtitle">约 1 分 30 秒 · 滑块到线收紧</string>
-    <string name="home_start">开始练习</string>
+    <string name="home_start">开始练习 / START</string>
     <string name="home_hint">3-2-1 倒计时 · 无需操作屏幕</string>
     <string name="kind_fast_label">快收</string>
     <string name="kind_medium_label">中等</string>
@@ -144,12 +160,12 @@
     <string name="track_label_release">放松</string>
     <string name="figure_caption_lift">上提 ↑</string>
     <string name="figure_caption_release">放松</string>
-    <string name="footer_hidden">跟随节拍进行 · 保持自然呼吸</string>
-    <string name="falling_stage_description">单轨下落节拍轨道，%1$s，%2$s</string>
+    <string name="footer_hidden">自动节律 · 无需触屏</string>
+    <string name="falling_stage_description">单轴下落节拍轨道，%1$s，%2$s</string>
     <string name="disclaimer_short">仅作节奏提示，不构成医疗建议</string>
     <string name="complete_title_immersive">这一轮完成了</string>
     <string name="complete_sub_immersive">这一轮结束了</string>
     <string name="complete_duration_line_format">本轮用时 %1$s</string>
     <string name="complete_summary_format">用时 %1$s · 今日 %2$d 组</string>
-    <string name="countdown_cancel">取消</string>
+    <string name="countdown_cancel">取消 / CANCEL</string>
 </resources>

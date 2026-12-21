@@ -22,6 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -100,7 +102,7 @@ private fun DestinationIcon(
         painter = painterResource(destination.iconRes),
         contentDescription = null,
         tint = if (selected) {
-            MaterialTheme.colorScheme.primary
+            MaterialTheme.colorScheme.onBackground
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
         },
@@ -121,9 +123,18 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (!immersive) {
+                val hairline = MaterialTheme.colorScheme.outlineVariant
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp,
+                    modifier = Modifier.drawBehind {
+                        drawLine(
+                            color = hairline,
+                            start = Offset(0f, 0f),
+                            end = Offset(size.width, 0f),
+                            strokeWidth = 1.dp.toPx(),
+                        )
+                    },
                 ) {
                     Destination.entries.forEach { destination ->
                         val selected = currentRoute == destination.route
@@ -150,14 +161,14 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
                                 Text(
                                     text = stringResource(destination.labelRes),
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
                                 indicatorColor = Color.Transparent,
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedIconColor = MaterialTheme.colorScheme.onBackground,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.onBackground,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         )

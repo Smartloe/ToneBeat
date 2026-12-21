@@ -12,39 +12,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Minimal light "Aurora" palette: soft off-white canvas, deep cyan primary
-// (fast), violet secondary (medium), coral tertiary (long hold).
-private val AuroraColors = lightColorScheme(
-    primary = Color(0xFF007A94),
+// Industrial paper palette: warm off-white canvas, ink black, hairline rules,
+// and a single burnt-orange accent for controls/text (blocks use #FF4D00).
+private val IndustrialColors = lightColorScheme(
+    primary = Color(0xFFB83800),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFB8ECF7),
-    onPrimaryContainer = Color(0xFF002B33),
-    secondary = Color(0xFF6246D9),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE5DEFF),
-    onSecondaryContainer = Color(0xFF1E1150),
-    tertiary = Color(0xFFBE4A20),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFDBD0),
-    onTertiaryContainer = Color(0xFF3D1200),
-    background = Color(0xFFF6F7FB),
-    onBackground = Color(0xFF171A2C),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF171A2C),
-    surfaceVariant = Color(0xFFE8EBF5),
-    onSurfaceVariant = Color(0xFF5E6580),
-    outline = Color(0xFF9BA2BC),
-    outlineVariant = Color(0xFFDDE2EE),
-    surfaceDim = Color(0xFFD8DCEA),
-    surfaceBright = Color(0xFFFFFFFF),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF7F8FC),
-    surfaceContainer = Color(0xFFF0F2F9),
-    surfaceContainerHigh = Color(0xFFFAFBFF),
-    surfaceContainerHighest = Color(0xFFE8EBF5),
-    inverseSurface = Color(0xFF1C2033),
-    inverseOnSurface = Color(0xFFF5F6FC),
-    inversePrimary = Color(0xFF7ADCEE),
+    primaryContainer = Color(0xFFFFD9CC),
+    onPrimaryContainer = Color(0xFF3A0C00),
+    secondary = Color(0xFF18181A),
+    onSecondary = Color(0xFFF2F1EC),
+    secondaryContainer = Color(0xFFE5E3DC),
+    onSecondaryContainer = Color(0xFF18181A),
+    tertiary = Color(0xFF5F5D57),
+    onTertiary = Color(0xFFF2F1EC),
+    tertiaryContainer = Color(0xFFE5E3DC),
+    onTertiaryContainer = Color(0xFF18181A),
+    background = Color(0xFFF2F1EC),
+    onBackground = Color(0xFF18181A),
+    surface = Color(0xFFE5E3DC),
+    onSurface = Color(0xFF18181A),
+    surfaceVariant = Color(0xFFE5E3DC),
+    onSurfaceVariant = Color(0xFF6E6C66),
+    outline = Color(0xFFA9A69D),
+    outlineVariant = Color(0xFFD8D6CE),
+    surfaceDim = Color(0xFFE5E3DC),
+    surfaceBright = Color(0xFFF2F1EC),
+    surfaceContainerLowest = Color(0xFFF2F1EC),
+    surfaceContainerLow = Color(0xFFEEEDE7),
+    surfaceContainer = Color(0xFFE9E7E0),
+    surfaceContainerHigh = Color(0xFFE5E3DC),
+    surfaceContainerHighest = Color(0xFFDFDDD5),
+    inverseSurface = Color(0xFF18181A),
+    inverseOnSurface = Color(0xFFF2F1EC),
+    inversePrimary = Color(0xFFFF8A5C),
     scrim = Color(0xFF000000),
     error = Color(0xFFB3261E),
     onError = Color(0xFFFFFFFF),
@@ -56,20 +56,20 @@ private val ToneBeatTypography = Typography().let { base ->
     base.copy(
         headlineLarge = base.headlineLarge.copy(
             fontFamily = FontFamily.SansSerif,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             fontSize = 36.sp,
             lineHeight = 42.sp,
             letterSpacing = (-0.4).sp,
         ),
         headlineMedium = base.headlineMedium.copy(
             fontFamily = FontFamily.SansSerif,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             fontSize = 30.sp,
             lineHeight = 36.sp,
         ),
         headlineSmall = base.headlineSmall.copy(
             fontFamily = FontFamily.SansSerif,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             fontSize = 24.sp,
             lineHeight = 30.sp,
         ),
@@ -87,22 +87,25 @@ private val ToneBeatTypography = Typography().let { base ->
         ),
         titleSmall = base.titleSmall.copy(
             fontFamily = FontFamily.SansSerif,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Normal,
             fontSize = 15.sp,
             lineHeight = 20.sp,
         ),
         bodyLarge = base.bodyLarge.copy(
             fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.Normal,
             fontSize = 17.sp,
             lineHeight = 23.sp,
         ),
         bodyMedium = base.bodyMedium.copy(
             fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.Normal,
             fontSize = 15.sp,
             lineHeight = 21.sp,
         ),
         bodySmall = base.bodySmall.copy(
             fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.Normal,
             fontSize = 13.sp,
             lineHeight = 18.sp,
         ),
@@ -114,24 +117,26 @@ private val ToneBeatTypography = Typography().let { base ->
         ),
         labelMedium = base.labelMedium.copy(
             fontFamily = FontFamily.SansSerif,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Normal,
             fontSize = 13.sp,
             lineHeight = 18.sp,
         ),
         labelSmall = base.labelSmall.copy(
             fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.Normal,
             fontSize = 12.sp,
             lineHeight = 16.sp,
         ),
     )
 }
 
+// Zero border radius everywhere: strict industrial rectangular geometry.
 private val ToneBeatShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    extraSmall = RoundedCornerShape(0.dp),
+    small = RoundedCornerShape(0.dp),
+    medium = RoundedCornerShape(0.dp),
+    large = RoundedCornerShape(0.dp),
+    extraLarge = RoundedCornerShape(0.dp),
 )
 
 @Composable
@@ -139,10 +144,9 @@ fun ToneBeatTheme(
     darkTheme: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    // The app intentionally uses one minimal light theme regardless of the
-    // system dark/light setting.
+    // Single fixed "industrial paper" light theme regardless of system mode.
     MaterialTheme(
-        colorScheme = AuroraColors,
+        colorScheme = IndustrialColors,
         typography = ToneBeatTypography,
         shapes = ToneBeatShapes,
         content = content,

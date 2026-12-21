@@ -44,7 +44,7 @@ class MarkdownNotesTest {
     fun `inline markdown strips markers and applies styles`() {
         val result = renderInlineMarkdown("**加粗**和 `code` 与 [链接](https://example.com) 及 *斜体*")
         assertThat(result.text).isEqualTo("加粗和 code 与 链接 及 斜体")
-        assertThat(result.spanStyles.any { it.item.fontWeight == FontWeight.Bold }).isTrue()
+        assertThat(result.spanStyles.any { it.item.fontWeight == FontWeight.SemiBold }).isTrue()
         assertThat(result.spanStyles.any { it.item.fontStyle == FontStyle.Italic }).isTrue()
         assertThat(result.text).doesNotContain("**")
         assertThat(result.text).doesNotContain("](")

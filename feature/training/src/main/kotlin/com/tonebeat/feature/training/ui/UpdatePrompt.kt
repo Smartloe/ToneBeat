@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -40,7 +41,7 @@ fun UpdatePrompt(
     when (update.phase) {
         UpdatePhase.AVAILABLE -> {
             val info = update.info ?: return
-            AlertDialog(
+            AlertDialog(shape = RectangleShape, 
                 onDismissRequest = onDismiss,
                 title = {
                     Text(stringResource(R.string.update_available_title, info.tagName))
@@ -71,12 +72,12 @@ fun UpdatePrompt(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = onDownload) {
+                    TextButton(shape = RectangleShape, onClick = onDownload) {
                         Text(stringResource(R.string.update_download))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = onDismiss) {
+                    TextButton(shape = RectangleShape, onClick = onDismiss) {
                         Text(stringResource(R.string.update_later))
                     }
                 },
@@ -84,7 +85,7 @@ fun UpdatePrompt(
         }
 
         UpdatePhase.DOWNLOADING -> {
-            AlertDialog(
+            AlertDialog(shape = RectangleShape, 
                 onDismissRequest = {},
                 title = { Text(stringResource(R.string.update_downloading_title)) },
                 text = {
@@ -106,12 +107,12 @@ fun UpdatePrompt(
         }
 
         UpdatePhase.READY_TO_INSTALL -> {
-            AlertDialog(
+            AlertDialog(shape = RectangleShape, 
                 onDismissRequest = onDismiss,
                 title = { Text(stringResource(R.string.update_ready_title)) },
                 text = { Text(stringResource(R.string.update_ready_body)) },
                 confirmButton = {
-                    TextButton(
+                    TextButton(shape = RectangleShape, 
                         onClick = {
                             when (installApk(context, update.apkFile)) {
                                 ApkInstallOutcome.STARTED -> onDismiss()
@@ -124,7 +125,7 @@ fun UpdatePrompt(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = onDismiss) {
+                    TextButton(shape = RectangleShape, onClick = onDismiss) {
                         Text(stringResource(R.string.update_later))
                     }
                 },
@@ -135,12 +136,12 @@ fun UpdatePrompt(
     }
 
     if (showPermissionDialog) {
-        AlertDialog(
+        AlertDialog(shape = RectangleShape, 
             onDismissRequest = { showPermissionDialog = false },
             title = { Text(stringResource(R.string.update_permission_title)) },
             text = { Text(stringResource(R.string.update_permission_body)) },
             confirmButton = {
-                TextButton(
+                TextButton(shape = RectangleShape, 
                     onClick = {
                         showPermissionDialog = false
                         openUnknownSourcesSettings(context)
@@ -150,7 +151,7 @@ fun UpdatePrompt(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPermissionDialog = false }) {
+                TextButton(shape = RectangleShape, onClick = { showPermissionDialog = false }) {
                     Text(stringResource(R.string.update_cancel))
                 }
             },
@@ -158,12 +159,12 @@ fun UpdatePrompt(
     }
 
     if (showInstallError) {
-        AlertDialog(
+        AlertDialog(shape = RectangleShape, 
             onDismissRequest = { showInstallError = false },
             title = { Text(stringResource(R.string.update_install_failed_title)) },
             text = { Text(stringResource(R.string.update_install_failed_body)) },
             confirmButton = {
-                TextButton(onClick = { showInstallError = false }) {
+                TextButton(shape = RectangleShape, onClick = { showInstallError = false }) {
                     Text(stringResource(R.string.update_ok))
                 }
             },
