@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -83,7 +83,7 @@ fun StatsScreen(
         Spacer(Modifier.height(16.dp))
         if (stats.totalSessions == 0) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RectangleShape,
                 color = MaterialTheme.colorScheme.surface,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -121,7 +121,7 @@ private fun StatCard(
     accent: Boolean = false,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RectangleShape,
         color = MaterialTheme.colorScheme.surface,
         modifier = modifier,
     ) {
@@ -137,7 +137,7 @@ private fun StatCard(
                 Text(
                     text = value.toString(),
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = if (accent) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -159,7 +159,7 @@ private fun StatCard(
 private fun WeekChartCard(days: List<DaySummary>) {
     val maxSessions = days.maxOfOrNull { it.sessions }?.coerceAtLeast(1) ?: 1
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RectangleShape,
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -204,7 +204,7 @@ private fun WeekChartCard(days: List<DaySummary>) {
                             modifier = Modifier
                                 .fillMaxWidth(0.5f)
                                 .height(barHeight)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RectangleShape)
                                 .background(
                                     if (isToday) {
                                         MaterialTheme.colorScheme.primary

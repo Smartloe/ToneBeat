@@ -33,8 +33,8 @@
 - `TrainingEngine` 每次按 `program.cursorFor(globalRep)` 取当前 `kind` 与升降时长，`TrainingState` 只保留 `globalRep`，不再有阶段索引；`TrainingSessionDriver` 仍以单调时钟单协程推进。
 - `ToneBeatViewModel.startTraining()` 先进入 3 秒本地倒计时状态（`countdown=3→2→1`），再调用 `driver.start(program)`；取消/退后台/失焦会取消倒计时且不开始。倒计时不属于打卡时长。
 - `TrainingPhase`: `IDLE / LIFT / RELEASE / COMPLETE`。每次阶段切换产生 `PhaseCue`，`LIFT` 与 `RELEASE` 分别触发提示音与震动；整轮完成产生唯一 `Completed(totalReps=50, durationMs=87000)` 并按既有 `sessionId` 幂等记录一组 / 50 次 / 87 秒。
-- 界面：`FallingNoteChart` 是 `:core:rhythm` 的纯逻辑排程，为每个 `TrainingRep` 的 `LIFT` / `RELEASE` 起点各生成一个单轨音符（全部位于居中轨道 `lane=0`），共 100 个；不跳过开头音符，因此从会话第 0ms 起每个提示都与滑块落到判定线同一时刻；长保持的 `LIFT` 音符带 1500ms 长条 `holdMs`。`FallingRhythmStage` 用帧回调读取同一单调时钟绘制：画面正中一条发光轨道、音符由上向下掉落，到判定线时接收器与扩散光环发光；长保持音符到线后钉在判定线、长条逐渐消耗；画面不接收触控、不计分、不参与判定。`SessionProgressBar` 只显示整轮细进度条；首页用三色圆点图例标识快收 / 中等 / 长保持。
-- 配色为简约浅色 Aurora 主题：柔和灰白背景（`#F6F7FB`）、白色表面与浅灰蓝描边；快收深青（primary `#007A94`）、中等紫罗兰（secondary `#6246D9`）、长保持珊瑚橙（tertiary `#BE4A20`）；不叠渐变与装饰层，主按钮为纯色，轨道面板为白底浅轨道。状态栏/导航栏为深色图标，夜间模式资源也固定浅色。
+- 界面：`FallingNoteChart` 是 `:core:rhythm` 的纯逻辑排程，为每个 `TrainingRep` 生成一个方块（共 50 个）：`hitAtMs` 对齐 `LIFT` 起点，`durationMs = liftMs`，方块宽度按类型取 68dp / 50dp / 36dp。`FallingRhythmStage` 用帧回调读取同一单调时钟按 100dp/s 绘制 AXIS 工业纸感画面：基准线位于画布高度 68%，中央单轴细线、左侧 +1s..+4s 刻度；方块沿轴下落并在基准线硬裁切，未激活为墨色、激活期间变橙并显示剩余秒数；机械夹钳 `[ ]` 在收紧期间插值收拢到方块宽度，放松期间张开到 144dp；基准线下方 34dp 绘制细进度条。放松阶段无方块，因此每个收紧提示都对应一个到线方块，画面不接收触控、不计分、不参与判定。
+- 配色与形状为 AXIS 工业纸感主题：背景 `#F2F1EC`、表面 `#E5E3DC`、墨色 `#18181A`、次级文字 `#6E6C66`、细线 `#D8D6CE`，画面激活块/夹钳/主按钮使用单一橙色 `#FF4D00`（Material primary 采用可读性更好的 `#B83800` 供文字控件使用）；所有圆角为 0、无阴影/发光，字体仅 Normal(400) 与 SemiBold(600)，数字/标签使用等宽字体；状态栏与导航栏为深色图标，夜间模式资源也固定纸感浅色。首页为等宽大号 `50` 与三行滑块规格；练习页头部显示大号等宽剩余时长、`REP xx / 50` 与状态徽章（聚力 · 快收/收紧/保持 或 舒缓 · 放松），底部为三格滑块标识与 `结束 / END` 控制条。
 - 配乐 `program_music.m4a` 58 秒随会话循环播放并在完成/取消/退后台停止；每个阶段边界仍由 `PhaseCue` 触发震动与提示音（`SoundPool`，默认关闭）。
 
 ## 数据

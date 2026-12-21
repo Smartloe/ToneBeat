@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -13,6 +12,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.tonebeat.feature.training.R
@@ -26,7 +26,7 @@ fun SaveStatusBanner(
 ) {
     if (!uiState.saveFailed && !uiState.hasPendingSave) return
     val failed = uiState.saveFailed
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RectangleShape
     val container = if (failed) {
         MaterialTheme.colorScheme.errorContainer
     } else {
@@ -56,7 +56,7 @@ fun SaveStatusBanner(
             )
             if (failed) {
                 Spacer(Modifier.width(4.dp))
-                TextButton(onClick = onRetrySave) {
+                TextButton(shape = RectangleShape, onClick = onRetrySave) {
                     Text(stringResource(R.string.retry))
                 }
             }

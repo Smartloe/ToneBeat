@@ -2,33 +2,33 @@ package com.tonebeat.feature.training.ui
 
 import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tonebeat.feature.training.R
 import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingState
@@ -38,45 +38,29 @@ import com.tonebeat.rhythm.time.MonotonicClock
 import com.tonebeat.rhythm.visual.FallingNote
 import com.tonebeat.rhythm.visual.FallingNoteChart
 import kotlinx.coroutines.isActive
-import kotlin.math.max
+import java.util.Locale
+import kotlin.math.min
 
-fun kindColor(kind: RepKind, colors: ColorScheme): Color = when (kind) {
-    RepKind.FAST -> colors.primary
-    RepKind.MEDIUM -> colors.secondary
-    RepKind.LONG -> colors.tertiary
-}
+/** Single accent used by the industrial paper theme for active blocks/calipers. */
+val IndustrialAccent = Color(0xFFFF4D00)
 
-@Composable
-fun SessionProgressBar(
-    currentRep: Int,
-    totalReps: Int,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MaterialTheme.colorScheme
-    val fraction = (currentRep.toFloat() / totalReps.coerceAtLeast(1)).coerceIn(0f, 1f)
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(3.dp),
-    ) {
-        val corner = CornerRadius(size.height / 2f)
-        drawRoundRect(color = colors.outlineVariant.copy(alpha = 0.55f), cornerRadius = corner)
-        if (fraction > 0f) {
-            drawRoundRect(
-                color = colors.primary,
-                size = Size(size.width * fraction, size.height),
-                cornerRadius = corner,
-            )
-        }
-    }
+const val FLOW_SPEED_DP_PER_SEC = 100f
+const val BASELINE_RATIO = 0.68f
+const val REST_CALIPER_DP = 144f
+
+fun blockWidthDp(kind: RepKind): Float = when (kind) {
+    RepKind.FAST -> 68f
+    RepKind.MEDIUM -> 50f
+    RepKind.LONG -> 36f
 }
 
 /**
- * Visual-only single-lane falling-note board. Notes fall down the centered
- * track to the bottom judgment line in sync with the engine timeline and
- * glow when they arrive, so every phase cue coincides with a note hitting the
- * line. No input is read and no score is produced; phase timing stays in the
- * engine. The frame loop only updates draw state.
+ * Visual-only single-axis falling-block stage. One sharp rectangular block
+ * per tighten phase falls straight down the center axis and hard-clips at the
+ * baseline; while that phase is active the block turns accent orange and a
+ * mechanical caliper snaps to its width. Release phases have no block and the
+ * caliper rests wide open. No input, score or glow is attached; the engine
+ * remains the sole timing authority and the frame loop only updates draw state.
  */
 @Composable
 fun FallingRhythmStage(
@@ -94,6 +78,7 @@ fun FallingRhythmStage(
         )
     }
     val frameMs = remember { mutableLongStateOf(training.phaseStartedAtMs) }
+    val caliperGapDp = remember { mutableFloatStateOf(REST_CALIPER_DP) }
     val active = training.phase.isActive
 
     LaunchedEffect(
@@ -106,13 +91,25 @@ fun FallingRhythmStage(
         notes,
     ) {
         if (!active) return@LaunchedEffect
+
+        fun activeNoteAt(nowMs: Long): FallingNote? = notes.firstOrNull {
+            nowMs >= it.hitAtMs && nowMs < it.hitAtMs + it.durationMs
+        }
+
         if (reduceMotion) {
-            frameMs.longValue = training.phaseStartedAtMs
+            val now = training.phaseStartedAtMs
+            frameMs.longValue = now
+            caliperGapDp.floatValue = activeNoteAt(now)?.let { blockWidthDp(it.kind) } ?: REST_CALIPER_DP
             return@LaunchedEffect
         }
         frameMs.longValue = clock.nowMs()
         while (isActive) {
-            withFrameNanos { frameMs.longValue = clock.nowMs() }
+            withFrameNanos {
+                val now = clock.nowMs()
+                frameMs.longValue = now
+                val target = activeNoteAt(now)?.let { blockWidthDp(it.kind) } ?: REST_CALIPER_DP
+                caliperGapDp.floatValue += (target - caliperGapDp.floatValue) * 0.34f
+            }
             if (clock.nowMs() >= training.phaseEndsAtMs) break
         }
     }
@@ -123,291 +120,183 @@ fun FallingRhythmStage(
         if (training.phase == TrainingPhase.LIFT) R.string.track_label_lift else R.string.track_label_release,
     )
     val description = stringResource(R.string.falling_stage_description, kindLabel, phaseLabel)
-    val phaseAccent = if (training.phase == TrainingPhase.LIFT) {
-        kindColor(cursor.kind, colors)
-    } else {
-        colors.primary
-    }
+    val textMeasurer = rememberTextMeasurer()
 
     Canvas(
         modifier = modifier.semantics { contentDescription = description },
     ) {
-        drawFallingBoard(
+        drawIndustrialBoard(
             notes = notes,
             nowMs = frameMs.longValue,
-            phaseAccent = phaseAccent,
+            sessionStartedAtMs = training.sessionStartedAtMs,
+            totalDurationMs = program.totalDurationMs,
+            caliperGapDp = caliperGapDp.floatValue,
             colors = colors,
+            textMeasurer = textMeasurer,
         )
     }
 }
 
-private fun DrawScope.drawFallingBoard(
+private fun DrawScope.drawIndustrialBoard(
     notes: List<FallingNote>,
     nowMs: Long,
-    phaseAccent: Color,
+    sessionStartedAtMs: Long,
+    totalDurationMs: Long,
+    caliperGapDp: Float,
     colors: ColorScheme,
+    textMeasurer: TextMeasurer,
 ) {
     val w = size.width
     val h = size.height
-    val boardCorner = 22.dp.toPx()
-    val boardPath = Path().apply {
-        addRoundRect(RoundRect(Rect(0f, 0f, w, h), CornerRadius(boardCorner, boardCorner)))
-    }
-
-    drawRoundRect(
-        color = colors.surface,
-        size = Size(w, h),
-        cornerRadius = CornerRadius(boardCorner, boardCorner),
-    )
-    drawRoundRect(
-        color = colors.outlineVariant,
-        size = Size(w, h),
-        cornerRadius = CornerRadius(boardCorner, boardCorner),
-        style = Stroke(width = 1.dp.toPx()),
-    )
-
-    val laneWidth = minOf(w * 0.52f, 176.dp.toPx())
-    val laneLeft = (w - laneWidth) / 2f
-    val laneRight = laneLeft + laneWidth
     val centerX = w / 2f
-    val laneBottom = h - 10.dp.toPx()
-    val hitY = h - 54.dp.toPx()
-    val noteHeight = 26.dp.toPx()
-    val noteWidth = laneWidth * 0.78f
-    val travel = (hitY - noteHeight * 0.5f).coerceAtLeast(1f)
-    val noteCorner = CornerRadius(10.dp.toPx())
-    val receptorCorner = CornerRadius(9.dp.toPx())
-    val lineStartX = (laneLeft - 14.dp.toPx()).coerceAtLeast(0f)
-    val lineEndX = (laneRight + 14.dp.toPx()).coerceAtMost(w)
+    val baselineY = h * BASELINE_RATIO
+    val speedPxPerSec = FLOW_SPEED_DP_PER_SEC.dp.toPx()
+    val hairline = colors.outlineVariant
+    val ink = colors.onBackground
+    val muted = colors.onSurfaceVariant
+    val fineStroke = 1.dp.toPx()
 
-    var hitGlow = 0f
-    var holdGlow = 0f
+    // 1. Single vertical center axis hairline.
+    val axisBottom = (h - 46.dp.toPx()).coerceAtLeast(baselineY)
+    drawLine(
+        color = hairline,
+        start = Offset(centerX, 0f),
+        end = Offset(centerX, axisBottom),
+        strokeWidth = fineStroke,
+    )
+
+    // 2. Left-edge ruler ticks marking seconds above the baseline.
+    val tickStyle = TextStyle(
+        color = muted,
+        fontSize = 9.sp,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Normal,
+    )
+    val tickLength = 8.dp.toPx()
+    for (second in 1..4) {
+        val tickY = baselineY - second * speedPxPerSec
+        if (tickY > 12.dp.toPx()) {
+            drawLine(
+                color = hairline,
+                start = Offset(0f, tickY),
+                end = Offset(tickLength, tickY),
+                strokeWidth = fineStroke,
+            )
+            drawText(
+                textMeasurer = textMeasurer,
+                text = "+${second}s",
+                topLeft = Offset(14.dp.toPx(), tickY - 9.dp.toPx()),
+                style = tickStyle,
+            )
+        }
+    }
+
+    // 3. Horizontal judgment baseline.
+    drawLine(
+        color = hairline,
+        start = Offset(0f, baselineY),
+        end = Offset(w, baselineY),
+        strokeWidth = fineStroke,
+    )
+
+    val activeNote = notes.firstOrNull {
+        nowMs >= it.hitAtMs && nowMs < it.hitAtMs + it.durationMs
+    }
+
+    // 4. Falling blocks, hard-clipped at the baseline.
+    val activeLabelStyle = TextStyle(
+        color = ink,
+        fontSize = 11.sp,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.SemiBold,
+    )
     for (note in notes) {
-        val age = nowMs - note.hitAtMs
-        if (note.holdMs > 0L) {
-            if (age in 0 until note.holdMs) {
-                holdGlow = 1f
-            }
-        } else if (age in 0 until FallingNoteChart.HIT_GLOW_MS) {
-            val fade = 1f - age.toFloat() / FallingNoteChart.HIT_GLOW_MS
-            hitGlow = max(hitGlow, fade)
+        val endAt = note.hitAtMs + note.durationMs
+        if (endAt <= nowMs) continue
+        val rawBottomY = baselineY - (note.hitAtMs - nowMs) / 1000f * speedPxPerSec
+        if (rawBottomY < 0f) continue
+        val rawTopY = baselineY - (endAt - nowMs) / 1000f * speedPxPerSec
+        val clippedBottomY = min(baselineY, rawBottomY)
+        val topY = rawTopY.coerceAtMost(clippedBottomY)
+        val drawHeight = clippedBottomY - topY
+        if (drawHeight <= 0.5f) continue
+
+        val width = blockWidthDp(note.kind).dp.toPx()
+        val left = centerX - width / 2f
+        val isActive = nowMs >= note.hitAtMs && nowMs < endAt
+        drawRect(
+            color = if (isActive) IndustrialAccent else ink,
+            topLeft = Offset(left, topY),
+            size = Size(width, drawHeight),
+        )
+        if (isActive) {
+            val remainingSec = ((endAt - nowMs) / 1000f).coerceAtLeast(0f)
+            val label = String.format(Locale.US, "%.1fs", remainingSec)
+            val layout = textMeasurer.measure(label, activeLabelStyle)
+            val maxX = (w - layout.size.width - 8.dp.toPx()).coerceAtLeast(0f)
+            val labelX = (left + width + 18.dp.toPx()).coerceAtMost(maxX)
+            drawText(
+                textLayoutResult = layout,
+                topLeft = Offset(labelX, baselineY - 8.dp.toPx() - layout.size.height),
+            )
         }
     }
 
-    clipPath(boardPath) {
-        // Single lane rail.
-        drawRoundRect(
-            color = colors.surfaceContainer,
-            topLeft = Offset(laneLeft, 0f),
-            size = Size(laneWidth, laneBottom),
-            cornerRadius = CornerRadius(16.dp.toPx()),
-        )
-        drawRoundRect(
-            color = phaseAccent.copy(alpha = 0.28f),
-            topLeft = Offset(laneLeft, 0f),
-            size = Size(laneWidth, laneBottom),
-            cornerRadius = CornerRadius(16.dp.toPx()),
-            style = Stroke(width = 1.dp.toPx()),
-        )
+    // 5. Mechanical caliper brackets on the baseline.
+    val gapPx = caliperGapDp.dp.toPx()
+    val halfGap = gapPx / 2f
+    val leftBracketX = centerX - halfGap - 3.dp.toPx()
+    val rightBracketX = centerX + halfGap + 3.dp.toPx()
+    val bracketHalfHeight = 11.dp.toPx()
+    val bracketArm = 6.dp.toPx()
+    val clamping = activeNote != null
+    val caliperColor = if (clamping) IndustrialAccent else ink
+    val caliperStroke = Stroke(width = (if (clamping) 2.dp else 1.5.dp).toPx())
 
-        // Receptor pad on the judgment line.
-        drawRoundRect(
-            color = colors.surfaceContainerHighest,
-            topLeft = Offset(centerX - noteWidth / 2f, hitY - noteHeight / 2f),
-            size = Size(noteWidth, noteHeight),
-            cornerRadius = receptorCorner,
-        )
-        drawRoundRect(
-            color = phaseAccent.copy(alpha = 0.42f),
-            topLeft = Offset(centerX - noteWidth / 2f, hitY - noteHeight / 2f),
-            size = Size(noteWidth, noteHeight),
-            cornerRadius = receptorCorner,
-            style = Stroke(width = 1.2.dp.toPx()),
-        )
-
-        clipRect(left = 0f, top = 0f, right = w, bottom = hitY) {
-            for (note in notes) {
-                val accent = kindColor(note.kind, colors)
-                val age = nowMs - note.hitAtMs
-                val isHold = note.holdMs > 0L
-                val baseAlpha = if (note.phase == TrainingPhase.LIFT) 1f else 0.72f
-
-                if (age < 0L) {
-                    val progress = 1f + age.toFloat() / FallingNoteChart.FALL_MS
-                    if (progress > 0f) {
-                        val fade = (progress / 0.16f).coerceIn(0f, 1f)
-                        val alpha = baseAlpha * fade
-                        val centerY = noteHeight * 0.5f + progress * travel
-                        if (isHold) {
-                            val bodyHeight = note.holdMs.toFloat() / FallingNoteChart.FALL_MS * travel
-                            drawHoldBody(
-                                cx = centerX,
-                                topY = centerY - noteHeight * 0.5f - bodyHeight,
-                                bottomY = centerY,
-                                width = noteWidth,
-                                accent = accent,
-                                alpha = alpha,
-                            )
-                        }
-                        drawNoteHead(
-                            center = Offset(centerX, centerY),
-                            width = noteWidth,
-                            height = noteHeight,
-                            accent = accent,
-                            alpha = alpha,
-                            corner = noteCorner,
-                        )
-                    }
-                } else if (isHold && age < note.holdMs) {
-                    val remainingMs = note.holdMs - age
-                    val bodyHeight = remainingMs.toFloat() / FallingNoteChart.FALL_MS * travel
-                    drawHoldBody(
-                        cx = centerX,
-                        topY = hitY - bodyHeight,
-                        bottomY = hitY,
-                        width = noteWidth,
-                        accent = accent,
-                        alpha = 1f,
-                    )
-                    drawNoteHead(
-                        center = Offset(centerX, hitY),
-                        width = noteWidth,
-                        height = noteHeight,
-                        accent = accent,
-                        alpha = 0.88f + 0.12f * (remainingMs.toFloat() / note.holdMs),
-                        corner = noteCorner,
-                    )
-                } else {
-                    // Brief fading flash keeps a visible slider on the line at
-                    // the exact cue moment (including the first note at 0 ms).
-                    val hitAge = if (isHold) age - note.holdMs else age
-                    if (hitAge in 0 until FallingNoteChart.HIT_GLOW_MS) {
-                        val fade = 1f - hitAge.toFloat() / FallingNoteChart.HIT_GLOW_MS
-                        drawNoteHead(
-                            center = Offset(centerX, hitY),
-                            width = noteWidth,
-                            height = noteHeight,
-                            accent = accent,
-                            alpha = 0.85f * fade,
-                            corner = noteCorner,
-                        )
-                    }
-                }
-            }
-        }
-
-        // Judgment line.
-        drawLine(
-            color = phaseAccent.copy(alpha = 0.18f),
-            start = Offset(lineStartX, hitY),
-            end = Offset(lineEndX, hitY),
-            strokeWidth = 8.dp.toPx(),
-            cap = StrokeCap.Round,
-        )
-        drawLine(
-            color = phaseAccent.copy(alpha = 0.90f),
-            start = Offset(lineStartX, hitY),
-            end = Offset(lineEndX, hitY),
-            strokeWidth = 2.dp.toPx(),
-            cap = StrokeCap.Round,
-        )
-
-        // Receptor flash on arrivals and during holds.
-        val glow = max(hitGlow, holdGlow)
-        if (glow > 0f) {
-            val center = Offset(centerX, hitY)
-            drawCircle(
-                color = phaseAccent.copy(alpha = 0.10f * glow),
-                radius = 42.dp.toPx(),
-                center = center,
-            )
-            val left = centerX - noteWidth / 2f
-            val top = hitY - noteHeight / 2f
-            drawRoundRect(
-                color = phaseAccent.copy(alpha = 0.20f * glow),
-                topLeft = Offset(left, top),
-                size = Size(noteWidth, noteHeight),
-                cornerRadius = receptorCorner,
-            )
-            drawRoundRect(
-                color = phaseAccent.copy(alpha = 0.92f * glow),
-                topLeft = Offset(left, top),
-                size = Size(noteWidth, noteHeight),
-                cornerRadius = receptorCorner,
-                style = Stroke(width = 1.6.dp.toPx()),
-            )
-        }
-
-        // One expanding arrival ring (regular notes and hold endings).
-        for (note in notes) {
-            val accent = kindColor(note.kind, colors)
-            val arrivalCount = if (note.holdMs > 0L) 2 else 1
-            for (index in 0 until arrivalCount) {
-                val arrivalAt = note.hitAtMs + if (index == 1) note.holdMs else 0L
-                val age = nowMs - arrivalAt
-                if (age in 0 until FallingNoteChart.HIT_GLOW_MS) {
-                    val fraction = age.toFloat() / FallingNoteChart.HIT_GLOW_MS
-                    drawCircle(
-                        color = accent.copy(alpha = (1f - fraction) * 0.50f),
-                        radius = noteWidth * 0.42f + fraction * 18.dp.toPx(),
-                        center = Offset(centerX, hitY),
-                        style = Stroke(width = 1.8.dp.toPx() * (1f - 0.5f * fraction)),
-                    )
-                }
-            }
-        }
+    val leftBracket = Path().apply {
+        moveTo(leftBracketX + bracketArm, baselineY - bracketHalfHeight)
+        lineTo(leftBracketX, baselineY - bracketHalfHeight)
+        lineTo(leftBracketX, baselineY + bracketHalfHeight)
+        lineTo(leftBracketX + bracketArm, baselineY + bracketHalfHeight)
     }
-}
+    drawPath(path = leftBracket, color = caliperColor, style = caliperStroke)
 
-private fun DrawScope.drawNoteHead(
-    center: Offset,
-    width: Float,
-    height: Float,
-    accent: Color,
-    alpha: Float,
-    corner: CornerRadius,
-) {
-    val topLeft = Offset(center.x - width / 2f, center.y - height / 2f)
-    drawRoundRect(
-        color = accent.copy(alpha = alpha),
-        topLeft = topLeft,
-        size = Size(width, height),
-        cornerRadius = corner,
-    )
-    drawRoundRect(
-        color = Color.White.copy(alpha = 0.50f * alpha),
-        topLeft = topLeft,
-        size = Size(width, height),
-        cornerRadius = corner,
-        style = Stroke(width = 1.dp.toPx()),
-    )
-}
+    val rightBracket = Path().apply {
+        moveTo(rightBracketX - bracketArm, baselineY - bracketHalfHeight)
+        lineTo(rightBracketX, baselineY - bracketHalfHeight)
+        lineTo(rightBracketX, baselineY + bracketHalfHeight)
+        lineTo(rightBracketX - bracketArm, baselineY + bracketHalfHeight)
+    }
+    drawPath(path = rightBracket, color = caliperColor, style = caliperStroke)
 
-private fun DrawScope.drawHoldBody(
-    cx: Float,
-    topY: Float,
-    bottomY: Float,
-    width: Float,
-    accent: Color,
-    alpha: Float,
-) {
-    if (bottomY <= topY) return
-    val bodyWidth = width * 0.78f
-    val topLeft = Offset(cx - bodyWidth / 2f, topY)
-    val bodyHeight = bottomY - topY
-    val corner = CornerRadius(9.dp.toPx())
-    drawRoundRect(
-        color = accent.copy(alpha = 0.24f * alpha),
-        topLeft = topLeft,
-        size = Size(bodyWidth, bodyHeight),
-        cornerRadius = corner,
+    if (clamping) {
+        drawRect(
+            color = ink,
+            topLeft = Offset(leftBracketX - 6.dp.toPx(), baselineY),
+            size = Size(4.dp.toPx(), 1.dp.toPx()),
+        )
+        drawRect(
+            color = ink,
+            topLeft = Offset(rightBracketX + 2.dp.toPx(), baselineY),
+            size = Size(4.dp.toPx(), 1.dp.toPx()),
+        )
+    }
+
+    // 6. Hairline session progress bar below the baseline.
+    val barY = baselineY + 34.dp.toPx()
+    val barMargin = 20.dp.toPx()
+    val fullBarWidth = (w - barMargin * 2f).coerceAtLeast(0f)
+    val progress = ((nowMs - sessionStartedAtMs).toFloat() / totalDurationMs.coerceAtLeast(1L))
+        .coerceIn(0f, 1f)
+    drawRect(
+        color = hairline,
+        topLeft = Offset(barMargin, barY),
+        size = Size(fullBarWidth, 1.dp.toPx()),
     )
-    drawRoundRect(
-        color = accent.copy(alpha = 0.65f * alpha),
-        topLeft = topLeft,
-        size = Size(bodyWidth, bodyHeight),
-        cornerRadius = corner,
-        style = Stroke(width = 1.dp.toPx()),
+    drawRect(
+        color = if (clamping) IndustrialAccent else ink,
+        topLeft = Offset(barMargin, barY),
+        size = Size(fullBarWidth * progress, 2.dp.toPx()),
     )
 }
 
