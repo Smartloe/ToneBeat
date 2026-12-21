@@ -11,12 +11,12 @@ class FallingNoteChartTest {
     @Test
     fun `chart aligns all full-fall notes to program lift and release times`() {
         val started = 5_000L
-        val notes = FallingNoteChart.generate(TrainingPrograms.Default, started, seed = 3L)
+        val notes = FallingNoteChart.generate(TrainingPrograms.Default, started)
         val program = TrainingPrograms.Default
         assertThat(notes).hasSize(96)
         assertThat(notes.first().hitAtMs).isEqualTo(started + FallingNoteChart.FALL_MS + 200L)
         assertThat(notes.last().hitAtMs).isEqualTo(started + 57_000L)
-        assertThat(notes.all { it.lane in 0 until FallingNoteChart.LANE_COUNT }).isTrue()
+        assertThat(notes.all { it.lane == 0 }).isTrue()
         assertThat(notes.zipWithNext().all { (a, b) -> b.hitAtMs >= a.hitAtMs }).isTrue()
         assertThat(notes.all { it.hitAtMs - started >= FallingNoteChart.FALL_MS }).isTrue()
         assertThat(notes.all { it.hitAtMs <= started + program.totalDurationMs }).isTrue()
@@ -28,16 +28,17 @@ class FallingNoteChartTest {
     }
 
     @Test
-    fun `chart is deterministic and never has three same lanes in a row`() {
-        val a = FallingNoteChart.generate(TrainingPrograms.Default, 0L, seed = 11L)
-        val b = FallingNoteChart.generate(TrainingPrograms.Default, 0L, seed = 11L)
+    fun `chart is deterministic and stays on the single centered lane`() {
+        val a = FallingNoteChart.generate(TrainingPrograms.Default, 0L)
+        val b = FallingNoteChart.generate(TrainingPrograms.Default, 0L)
         assertThat(a).isEqualTo(b)
-        assertThat(a.windowed(3).none { it[0].lane == it[1].lane && it[1].lane == it[2].lane }).isTrue()
+        assertThat(a.all { it.lane == 0 }).isTrue()
+        assertThat(FallingNoteChart.LANE_COUNT).isEqualTo(1)
     }
 
     @Test
     fun `stage boundaries match program phase changes`() {
-        val notes = FallingNoteChart.generate(TrainingPrograms.Default, 0L, seed = 7L)
+        val notes = FallingNoteChart.generate(TrainingPrograms.Default, 0L)
         val firstQuick = notes.first { it.hitAtMs >= 15_000L }
         assertThat(firstQuick.stageId).isEqualTo(StageId.QUICK)
         assertThat(firstQuick.phase).isEqualTo(TrainingPhase.LIFT)

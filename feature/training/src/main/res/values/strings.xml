@@ -146,7 +146,7 @@
     <string name="figure_caption_lift">上提 ↑</string>
     <string name="figure_caption_release">放松</string>
     <string name="footer_hidden">跟随节拍进行 · 保持自然呼吸</string>
-    <string name="falling_stage_description">下落节拍轨道，%1$s，%2$s</string>
+    <string name="falling_stage_description">单轨下落节拍轨道，%1$s，%2$s</string>
     <string name="disclaimer_short">仅作节奏提示，不构成医疗建议</string>
     <string name="complete_title_immersive">50 次完成</string>
     <string name="complete_sub_immersive">这一轮结束了</string>
