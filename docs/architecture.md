@@ -32,7 +32,7 @@
 - 单一 `TrainingPrograms.Default`：慢收 15 次（lift 500ms + release 500ms = 15s）、快提 25 次（300ms + 500ms = 20s）、长保持 10 次（1300ms + 1000ms = 23s），共 50 次 / 58 秒。阶段/次数由引擎时间推进，无触屏判定。
 - `ToneBeatViewModel.startTraining()` 先进入 3 秒本地倒计时状态（`countdown=3→2→1`），再调用 `driver.start(program)`；取消/退后台/失焦会取消倒计时且不开始。倒计时不属于打卡时长。
 - `TrainingPhase`: `IDLE / LIFT / RELEASE / COMPLETE`。每次阶段切换产生 `PhaseCue`，`LIFT` 与 `RELEASE` 分别触发提示音与震动；整轮完成产生唯一 `Completed(totalReps=50, durationMs=58000)` 并按既有 `sessionId` 幂等记录一组 / 50 次 / 58 秒。
-- 界面：`LiftTrack` 依据阶段、阶段起止与单调时钟在竖向深色轨道内绘制发光条（快提短条上升、长保持更长的发光条、放松时淡出下移）与底部下一拍光点；`SeatedFigure` 为原创线条坐姿人物，骨盆处光圈随 `LIFT` 收紧发光、`RELEASE` 放松，不复制视频素材或品牌；`StageProgressRow` 显示三关进度。
+- 界面：`FallingNoteChart` 是 `:core:rhythm` 的纯逻辑排程，按三关每拍的 `LIFT` / `RELEASE` 起点生成 4 轨下落音符（跳过距开始不足 1800ms 的开头音符，保证每颗音符完整从上往下落；长保持的 `LIFT` 音符带 1300ms 长条 `holdMs`）。`FallingRhythmStage` 用帧回调读取同一单调时钟绘制：4 条发光轨道、音符由上向下掉落，到判定线时轨道接收器与扩散光环发光；长保持音符到线后钉在判定线、长条逐渐消耗；画面不接收触控、不计分、不参与判定。`StageProgressRow` 显示三关进度。
 - 配乐 `program_music.m4a` 58 秒，与三关时长和每拍节奏对齐：慢收 1s/次温和脉冲，快提 0.8s/次较快鼓点，长保持 2.3s/次舒缓长音，边界用 pad 交叉过渡；`MediaPlayer` 在会话 active 时从头播放，完成/取消/退后台停止。震动/提示音仍由 `SoundPool` 叠加，设置默认关闭声音。
 
 ## 数据

@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -207,6 +209,12 @@ private fun IdleContent(
                 contentColor = colors.onPrimary,
             ),
         ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_play_arrow),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.home_start),
                 style = MaterialTheme.typography.titleMedium,
@@ -256,6 +264,13 @@ private fun CountdownContent(
             horizontalArrangement = Arrangement.End,
         ) {
             TextButton(onClick = onCancel) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = colors.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(4.dp))
                 Text(
                     text = stringResource(R.string.countdown_cancel),
                     style = MaterialTheme.typography.labelLarge,
@@ -374,14 +389,19 @@ private fun ActiveContent(
         stage.id == StageId.QUICK -> R.string.cue_lift_fast
         else -> R.string.cue_lift_hold
     }
-    val captionRes = if (isLift) R.string.figure_caption_lift else R.string.figure_caption_release
-
     Column(
         modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ImmersiveHeader {
             TextButton(onClick = onCancel) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = colors.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(4.dp))
                 Text(
                     text = stringResource(R.string.end_training),
                     style = MaterialTheme.typography.labelLarge,
@@ -428,43 +448,14 @@ private fun ActiveContent(
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Box(
+        FallingRhythmStage(
+            training = training,
+            clock = clock,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(vertical = 4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            LiftTrack(
-                training = training,
-                clock = clock,
-                modifier = Modifier
-                    .fillMaxWidth(0.46f)
-                    .fillMaxHeight(),
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(92.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(captionRes),
-                style = MaterialTheme.typography.labelMedium,
-                color = accent,
-                modifier = Modifier.width(52.dp),
-            )
-            SeatedFigure(
-                phase = training.phase,
-                stageId = stage.id,
-                clock = clock,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(92.dp),
-            )
-            Spacer(Modifier.width(52.dp))
-        }
+                .padding(top = 8.dp, bottom = 8.dp),
+        )
         Surface(
             shape = RoundedCornerShape(50),
             color = accent.copy(alpha = 0.16f),
@@ -570,6 +561,12 @@ private fun CompleteContent(
                 contentColor = colors.onPrimary,
             ),
         ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_replay),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.complete_again),
                 style = MaterialTheme.typography.titleMedium,
