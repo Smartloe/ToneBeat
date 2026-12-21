@@ -5,10 +5,12 @@ import com.tonebeat.rhythm.model.TrainingInput
 import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingState
 import com.tonebeat.rhythm.model.TrainingTransition
+
 /**
  * Pure timed state machine. Phases advance only by elapsed monotonic time:
- * LIFT -> RELEASE -> next LIFT, across the program's three stages, ending in
- * COMPLETE after the final release. No touch input affects timing or results.
+ * LIFT -> RELEASE -> next LIFT, following the program's mixed rep list and
+ * ending in COMPLETE after the final release. No touch input affects timing
+ * or results.
  */
 object TrainingEngine {
 
@@ -32,11 +34,9 @@ object TrainingEngine {
             program = input.program,
             sessionId = input.sessionId,
             globalRep = 1,
-            stageIndex = cursor.stageIndex,
-            repInStage = cursor.repInStage,
             sessionStartedAtMs = input.atMs,
             phaseStartedAtMs = input.atMs,
-            phaseEndsAtMs = input.atMs + cursor.stage.liftMs,
+            phaseEndsAtMs = input.atMs + cursor.rep.liftMs,
         )
         return TrainingTransition(next, listOf(TrainingEffect.PhaseCue(TrainingPhase.LIFT)))
     }
@@ -51,7 +51,7 @@ object TrainingEngine {
         val effects = mutableListOf<TrainingEffect>()
         var phaseCues = 0
         var guard = 0
-        while (state.phase.isActive && atMs >= state.phaseEndsAtMs && guard++ < 1_000) {
+        while (state.phase.isActive && atMs >= state.phaseEndsAtMs && guard++ < 2_000) {
             val boundary = state.phaseEndsAtMs
             if (state.phase == TrainingPhase.LIFT) {
                 val program = requireNotNull(state.program)
@@ -59,7 +59,7 @@ object TrainingEngine {
                 state = state.copy(
                     phase = TrainingPhase.RELEASE,
                     phaseStartedAtMs = boundary,
-                    phaseEndsAtMs = boundary + cursor.stage.releaseMs,
+                    phaseEndsAtMs = boundary + cursor.rep.releaseMs,
                 )
                 effects += TrainingEffect.PhaseCue(TrainingPhase.RELEASE)
                 phaseCues++
@@ -83,10 +83,8 @@ object TrainingEngine {
                     state = state.copy(
                         phase = TrainingPhase.LIFT,
                         globalRep = nextRep,
-                        stageIndex = cursor.stageIndex,
-                        repInStage = cursor.repInStage,
                         phaseStartedAtMs = boundary,
-                        phaseEndsAtMs = boundary + cursor.stage.liftMs,
+                        phaseEndsAtMs = boundary + cursor.rep.liftMs,
                     )
                     effects += TrainingEffect.PhaseCue(TrainingPhase.LIFT)
                     phaseCues++

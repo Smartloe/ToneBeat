@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.tonebeat.feature.training.R
 import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingState
-import com.tonebeat.rhythm.program.StageId
+import com.tonebeat.rhythm.program.RepKind
 import com.tonebeat.rhythm.program.TrainingProgram
 import com.tonebeat.rhythm.program.TrainingPrograms
 import com.tonebeat.rhythm.time.MonotonicClock
@@ -48,38 +48,39 @@ import com.tonebeat.rhythm.visual.FallingNoteChart
 import kotlinx.coroutines.isActive
 import kotlin.math.max
 
-fun stageColor(stageId: StageId, colors: ColorScheme): Color = when (stageId) {
-    StageId.SLOW -> colors.primary
-    StageId.QUICK -> colors.secondary
-    StageId.LONG_HOLD -> colors.tertiary
+fun kindColor(kind: RepKind, colors: ColorScheme): Color = when (kind) {
+    RepKind.FAST -> colors.primary
+    RepKind.MEDIUM -> colors.secondary
+    RepKind.LONG -> colors.tertiary
 }
 
 @Composable
-fun StageProgressRow(
+fun RhythmProgressRow(
     program: TrainingProgram,
     currentRep: Int,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val labels = listOf(R.string.stage_slow_short, R.string.stage_fast_short, R.string.stage_hold_short)
-    val starts = program.stageStartReps
+    val kinds = listOf(RepKind.FAST, RepKind.MEDIUM, RepKind.LONG)
+    val cursorKind = program.cursorFor(currentRep.coerceAtLeast(1)).kind
+    val completedReps = program.reps.take(currentRep.coerceIn(0, program.totalReps))
     Row(modifier = modifier.fillMaxWidth()) {
-        program.stages.forEachIndexed { index, stage ->
-            val startRep = starts[index]
-            val completed = (currentRep - startRep).coerceIn(0, stage.reps)
-            val fraction = completed.toFloat() / stage.reps.toFloat()
-            val accent = stageColor(stage.id, colors)
-            val activeStage = currentRep > startRep && currentRep <= startRep + stage.reps
+        kinds.forEachIndexed { index, kind ->
+            val total = program.countOf(kind).coerceAtLeast(1)
+            val completed = completedReps.count { it.kind == kind }
+            val fraction = completed.toFloat() / total.toFloat()
+            val accent = kindColor(kind, colors)
+            val activeKind = cursorKind == kind && currentRep in 1..program.totalReps
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .padding(end = if (index < 2) 8.dp else 0.dp),
             ) {
                 Text(
-                    text = stringResource(labels[index]),
+                    text = stringResource(kindLabelRes(kind)),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (activeStage) accent else colors.onSurfaceVariant,
-                    fontWeight = if (activeStage) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (activeKind) accent else colors.onSurfaceVariant,
+                    fontWeight = if (activeKind) FontWeight.SemiBold else FontWeight.Normal,
                 )
                 Spacer(Modifier.height(4.dp))
                 Canvas(
@@ -105,8 +106,9 @@ fun StageProgressRow(
 /**
  * Visual-only single-lane falling-note board. Notes fall down the centered
  * track to the bottom judgment line in sync with the engine timeline and
- * glow when they arrive. No input is read and no score is produced; phase
- * timing stays in the engine. The frame loop only updates draw state.
+ * glow when they arrive, so every phase cue coincides with a note hitting the
+ * line. No input is read and no score is produced; phase timing stays in the
+ * engine. The frame loop only updates draw state.
  */
 @Composable
 fun FallingRhythmStage(
@@ -148,13 +150,13 @@ fun FallingRhythmStage(
     }
 
     val cursor = program.cursorFor(training.globalRep.coerceAtLeast(1))
-    val stageLabel = stringResource(stageTitleRes(cursor.stage.id))
+    val kindLabel = stringResource(kindLabelRes(cursor.kind))
     val phaseLabel = stringResource(
         if (training.phase == TrainingPhase.LIFT) R.string.track_label_lift else R.string.track_label_release,
     )
-    val description = stringResource(R.string.falling_stage_description, stageLabel, phaseLabel)
+    val description = stringResource(R.string.falling_stage_description, kindLabel, phaseLabel)
     val phaseAccent = if (training.phase == TrainingPhase.LIFT) {
-        stageColor(cursor.stage.id, colors)
+        kindColor(cursor.kind, colors)
     } else {
         colors.primary
     }
@@ -187,9 +189,9 @@ private fun DrawScope.drawFallingBoard(
     drawRoundRect(
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF061F23),
-                Color(0xFF04181B),
-                Color(0xFF021012),
+                Color(0xFF151B46),
+                Color(0xFF0D1232),
+                Color(0xFF070A1E),
             ),
             startY = 0f,
             endY = h,
@@ -198,7 +200,7 @@ private fun DrawScope.drawFallingBoard(
         cornerRadius = CornerRadius(boardCorner, boardCorner),
     )
     drawRoundRect(
-        color = colors.primary.copy(alpha = 0.26f),
+        color = colors.primary.copy(alpha = 0.30f),
         size = Size(w, h),
         cornerRadius = CornerRadius(boardCorner, boardCorner),
         style = Stroke(width = 1.2.dp.toPx()),
@@ -239,7 +241,7 @@ private fun DrawScope.drawFallingBoard(
             brush = Brush.horizontalGradient(
                 colors = listOf(
                     Color.Transparent,
-                    phaseAccent.copy(alpha = 0.07f),
+                    phaseAccent.copy(alpha = 0.10f),
                     Color.Transparent,
                 ),
                 startX = laneLeft - 44.dp.toPx(),
@@ -253,14 +255,14 @@ private fun DrawScope.drawFallingBoard(
         for (step in 0..4) {
             val y = laneTop + (hitY - laneTop) * (0.16f + step * 0.18f)
             drawLine(
-                color = Color.White.copy(alpha = 0.08f),
+                color = Color.White.copy(alpha = 0.13f),
                 start = Offset(laneLeft - 12.dp.toPx(), y),
                 end = Offset(laneLeft - 4.dp.toPx(), y),
                 strokeWidth = 1.2.dp.toPx(),
                 cap = StrokeCap.Round,
             )
             drawLine(
-                color = Color.White.copy(alpha = 0.08f),
+                color = Color.White.copy(alpha = 0.13f),
                 start = Offset(laneRight + 4.dp.toPx(), y),
                 end = Offset(laneRight + 12.dp.toPx(), y),
                 strokeWidth = 1.2.dp.toPx(),
@@ -272,9 +274,9 @@ private fun DrawScope.drawFallingBoard(
         drawRoundRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color(0xFF0D3034).copy(alpha = 0.50f),
-                    Color(0xFF092529).copy(alpha = 0.62f),
-                    Color(0xFF04171A).copy(alpha = 0.88f),
+                    Color(0xFF2A347A).copy(alpha = 0.55f),
+                    Color(0xFF1A2354).copy(alpha = 0.72f),
+                    Color(0xFF0B102E).copy(alpha = 0.94f),
                 ),
                 startY = laneTop,
                 endY = laneBottom,
@@ -284,14 +286,14 @@ private fun DrawScope.drawFallingBoard(
             cornerRadius = CornerRadius(16.dp.toPx()),
         )
         drawRoundRect(
-            color = phaseAccent.copy(alpha = 0.20f),
+            color = phaseAccent.copy(alpha = 0.26f),
             topLeft = Offset(laneLeft, laneTop),
             size = Size(laneWidth, laneBottom - laneTop),
             cornerRadius = CornerRadius(16.dp.toPx()),
             style = Stroke(width = 1.2.dp.toPx()),
         )
         drawLine(
-            color = Color.White.copy(alpha = 0.045f),
+            color = Color.White.copy(alpha = 0.06f),
             start = Offset(centerX, laneTop + 20.dp.toPx()),
             end = Offset(centerX, hitY - 28.dp.toPx()),
             strokeWidth = 1.dp.toPx(),
@@ -301,7 +303,7 @@ private fun DrawScope.drawFallingBoard(
         for (step in 1..3) {
             val gridY = laneTop + (hitY - laneTop) * (step * 0.23f)
             drawLine(
-                color = Color.White.copy(alpha = 0.035f),
+                color = Color.White.copy(alpha = 0.06f),
                 start = Offset(laneLeft + 9.dp.toPx(), gridY),
                 end = Offset(laneRight - 9.dp.toPx(), gridY),
                 strokeWidth = 1.dp.toPx(),
@@ -310,13 +312,13 @@ private fun DrawScope.drawFallingBoard(
 
         // Empty receptor pad on the judgment line.
         drawRoundRect(
-            color = Color(0xFF021113).copy(alpha = 0.88f),
+            color = Color(0xFF070B1F).copy(alpha = 0.92f),
             topLeft = Offset(centerX - noteWidth / 2f, hitY - noteHeight / 2f),
             size = Size(noteWidth, noteHeight),
             cornerRadius = receptorCorner,
         )
         drawRoundRect(
-            color = phaseAccent.copy(alpha = 0.30f),
+            color = phaseAccent.copy(alpha = 0.38f),
             topLeft = Offset(centerX - noteWidth / 2f, hitY - noteHeight / 2f),
             size = Size(noteWidth, noteHeight),
             cornerRadius = receptorCorner,
@@ -331,7 +333,7 @@ private fun DrawScope.drawFallingBoard(
                     brush = Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            phaseAccent.copy(alpha = 0.22f),
+                            phaseAccent.copy(alpha = 0.26f),
                         ),
                         startY = hitY - 120.dp.toPx(),
                         endY = hitY,
@@ -342,10 +344,10 @@ private fun DrawScope.drawFallingBoard(
             }
 
             for (note in notes) {
-                val accent = stageColor(note.stageId, colors)
+                val accent = kindColor(note.kind, colors)
                 val age = nowMs - note.hitAtMs
                 val isHold = note.holdMs > 0L
-                val baseAlpha = if (note.phase == TrainingPhase.LIFT) 1f else 0.76f
+                val baseAlpha = if (note.phase == TrainingPhase.LIFT) 1f else 0.78f
 
                 if (age < 0L) {
                     val progress = 1f + age.toFloat() / FallingNoteChart.FALL_MS
@@ -392,6 +394,21 @@ private fun DrawScope.drawFallingBoard(
                         alpha = 0.88f + 0.12f * (remainingMs.toFloat() / note.holdMs),
                         corner = noteCorner,
                     )
+                } else {
+                    // Brief fading flash keeps a visible slider on the line at
+                    // the exact cue moment (including the first note at 0 ms).
+                    val hitAge = if (isHold) age - note.holdMs else age
+                    if (hitAge in 0 until FallingNoteChart.HIT_GLOW_MS) {
+                        val fade = 1f - hitAge.toFloat() / FallingNoteChart.HIT_GLOW_MS
+                        drawNoteHead(
+                            center = Offset(centerX, hitY),
+                            width = noteWidth * (1f + 0.10f * (1f - fade)),
+                            height = noteHeight,
+                            accent = accent,
+                            alpha = 0.90f * fade,
+                            corner = noteCorner,
+                        )
+                    }
                 }
             }
         }
@@ -401,7 +418,7 @@ private fun DrawScope.drawFallingBoard(
             brush = Brush.verticalGradient(
                 colors = listOf(
                     Color.Transparent,
-                    phaseAccent.copy(alpha = 0.14f),
+                    phaseAccent.copy(alpha = 0.16f),
                     Color.Transparent,
                 ),
                 startY = hitY - 26.dp.toPx(),
@@ -411,14 +428,14 @@ private fun DrawScope.drawFallingBoard(
             size = Size(lineEndX - lineStartX, 52.dp.toPx()),
         )
         drawLine(
-            color = phaseAccent.copy(alpha = 0.20f),
+            color = phaseAccent.copy(alpha = 0.24f),
             start = Offset(lineStartX, hitY),
             end = Offset(lineEndX, hitY),
             strokeWidth = 10.dp.toPx(),
             cap = StrokeCap.Round,
         )
         drawLine(
-            color = phaseAccent.copy(alpha = 0.86f),
+            color = phaseAccent.copy(alpha = 0.92f),
             start = Offset(lineStartX, hitY),
             end = Offset(lineEndX, hitY),
             strokeWidth = 2.dp.toPx(),
@@ -432,20 +449,20 @@ private fun DrawScope.drawFallingBoard(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        phaseAccent.copy(alpha = 0.46f * glow),
-                        phaseAccent.copy(alpha = 0.14f * glow),
+                        phaseAccent.copy(alpha = 0.50f * glow),
+                        phaseAccent.copy(alpha = 0.16f * glow),
                         Color.Transparent,
                     ),
                     center = center,
-                    radius = 56.dp.toPx(),
+                    radius = 58.dp.toPx(),
                 ),
-                radius = 56.dp.toPx(),
+                radius = 58.dp.toPx(),
                 center = center,
             )
             val left = centerX - noteWidth / 2f
             val top = hitY - noteHeight / 2f
             drawRoundRect(
-                color = phaseAccent.copy(alpha = 0.34f * glow),
+                color = phaseAccent.copy(alpha = 0.36f * glow),
                 topLeft = Offset(left, top),
                 size = Size(noteWidth, noteHeight),
                 cornerRadius = receptorCorner,
@@ -461,7 +478,7 @@ private fun DrawScope.drawFallingBoard(
 
         // Expanding arrival rings (regular notes and hold endings).
         for (note in notes) {
-            val accent = stageColor(note.stageId, colors)
+            val accent = kindColor(note.kind, colors)
             val arrivalCount = if (note.holdMs > 0L) 2 else 1
             for (index in 0 until arrivalCount) {
                 val arrivalAt = note.hitAtMs + if (index == 1) note.holdMs else 0L
@@ -470,7 +487,7 @@ private fun DrawScope.drawFallingBoard(
                     val fraction = age.toFloat() / FallingNoteChart.HIT_GLOW_MS
                     val radius = noteWidth * 0.42f + fraction * 22.dp.toPx()
                     drawCircle(
-                        color = accent.copy(alpha = (1f - fraction) * 0.62f),
+                        color = accent.copy(alpha = (1f - fraction) * 0.68f),
                         radius = radius,
                         center = Offset(centerX, hitY),
                         style = Stroke(width = 2.2.dp.toPx() * (1f - 0.55f * fraction)),
@@ -492,7 +509,7 @@ private fun DrawScope.drawNoteHead(
     val topLeft = Offset(center.x - width / 2f, center.y - height / 2f)
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(accent.copy(alpha = 0.28f * alpha), Color.Transparent),
+            colors = listOf(accent.copy(alpha = 0.32f * alpha), Color.Transparent),
             center = center,
             radius = width * 1.05f,
         ),
@@ -502,9 +519,9 @@ private fun DrawScope.drawNoteHead(
     drawRoundRect(
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.26f * alpha),
-                accent.copy(alpha = 0.96f * alpha),
-                accent.copy(alpha = 0.72f * alpha),
+                Color.White.copy(alpha = 0.30f * alpha),
+                accent.copy(alpha = 0.98f * alpha),
+                accent.copy(alpha = 0.74f * alpha),
             ),
             startY = topLeft.y,
             endY = topLeft.y + height,
@@ -514,14 +531,14 @@ private fun DrawScope.drawNoteHead(
         cornerRadius = corner,
     )
     drawRoundRect(
-        color = Color.White.copy(alpha = 0.58f * alpha),
+        color = Color.White.copy(alpha = 0.62f * alpha),
         topLeft = topLeft,
         size = Size(width, height),
         cornerRadius = corner,
         style = Stroke(width = 1.1.dp.toPx()),
     )
     drawLine(
-        color = Color.White.copy(alpha = 0.72f * alpha),
+        color = Color.White.copy(alpha = 0.74f * alpha),
         start = Offset(center.x - width * 0.26f, topLeft.y + 4.5.dp.toPx()),
         end = Offset(center.x + width * 0.26f, topLeft.y + 4.5.dp.toPx()),
         strokeWidth = 1.8.dp.toPx(),
@@ -545,8 +562,8 @@ private fun DrawScope.drawHoldBody(
     drawRoundRect(
         brush = Brush.verticalGradient(
             colors = listOf(
-                accent.copy(alpha = 0.26f * alpha),
-                accent.copy(alpha = 0.58f * alpha),
+                accent.copy(alpha = 0.30f * alpha),
+                accent.copy(alpha = 0.62f * alpha),
             ),
             startY = topY,
             endY = bottomY,
@@ -556,14 +573,14 @@ private fun DrawScope.drawHoldBody(
         cornerRadius = corner,
     )
     drawRoundRect(
-        color = accent.copy(alpha = 0.78f * alpha),
+        color = accent.copy(alpha = 0.82f * alpha),
         topLeft = topLeft,
         size = Size(bodyWidth, bodyHeight),
         cornerRadius = corner,
         style = Stroke(width = 1.2.dp.toPx()),
     )
     drawLine(
-        color = Color.White.copy(alpha = 0.34f * alpha),
+        color = Color.White.copy(alpha = 0.38f * alpha),
         start = Offset(cx, topY + 6.dp.toPx()),
         end = Offset(cx, bottomY - 6.dp.toPx()),
         strokeWidth = 1.4.dp.toPx(),
@@ -572,10 +589,10 @@ private fun DrawScope.drawHoldBody(
 }
 
 @Composable
-private fun stageTitleRes(stageId: StageId): Int = when (stageId) {
-    StageId.SLOW -> R.string.stage_slow_title
-    StageId.QUICK -> R.string.stage_fast_title
-    StageId.LONG_HOLD -> R.string.stage_hold_title
+fun kindLabelRes(kind: RepKind): Int = when (kind) {
+    RepKind.FAST -> R.string.kind_fast_label
+    RepKind.MEDIUM -> R.string.kind_medium_label
+    RepKind.LONG -> R.string.kind_long_label
 }
 
 @Composable

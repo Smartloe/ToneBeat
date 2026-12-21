@@ -24,8 +24,8 @@ android {
         applicationId = "com.tonebeat.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.2.2"
+        versionCode = 20
+        versionName = "0.2.3"
     }
 
     signingConfigs {

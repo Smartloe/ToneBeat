@@ -286,7 +286,7 @@ class ToneBeatViewModelTest {
             runCurrent()
             assertThat(vm.uiState.value.training.phase).isEqualTo(TrainingPhase.LIFT)
             assertThat(vm.uiState.value.training.globalRep).isEqualTo(1)
-            assertThat(vm.uiState.value.training.phaseEndsAtMs).isEqualTo(3_500)
+            assertThat(vm.uiState.value.training.phaseEndsAtMs).isEqualTo(3_300)
 
             advanceTimeBy(58_000)
             runCurrent()
@@ -317,7 +317,7 @@ class ToneBeatViewModelTest {
             runCurrent()
             advanceTimeBy(3_000)
             runCurrent()
-            advanceTimeBy(4_000)
+            advanceTimeBy(3_600)
             runCurrent()
             assertThat(vm.uiState.value.training.phase).isEqualTo(TrainingPhase.LIFT)
 

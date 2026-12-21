@@ -17,8 +17,6 @@ data class TrainingState(
     val program: TrainingProgram? = null,
     val sessionId: String? = null,
     val globalRep: Int = 0,
-    val stageIndex: Int = 0,
-    val repInStage: Int = 0,
     val sessionStartedAtMs: Long = 0L,
     val phaseStartedAtMs: Long = 0L,
     val phaseEndsAtMs: Long = 0L,

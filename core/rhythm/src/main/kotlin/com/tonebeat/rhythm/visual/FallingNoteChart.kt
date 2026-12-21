@@ -1,24 +1,22 @@
 package com.tonebeat.rhythm.visual
 
 import com.tonebeat.rhythm.model.TrainingPhase
-import com.tonebeat.rhythm.program.StageId
+import com.tonebeat.rhythm.program.RepKind
 import com.tonebeat.rhythm.program.TrainingProgram
-import com.tonebeat.rhythm.program.TrainingStage
 
 /**
  * Visual-only single-lane falling note schedule aligned exactly to the timed
  * program. Every lift and release boundary produces a note on the centered
- * lane (long-hold lifts become elongated notes). No score or input is
- * attached; the engine remains the sole timing authority. Notes too close to
- * the session start are skipped so every visible note has a full fall from
- * the top of the track.
+ * lane (long-hold lifts become elongated notes), so each slider reaching the
+ * judgment line matches a phase cue. No score or input is attached; the
+ * engine remains the sole timing authority.
  */
 data class FallingNote(
     val id: Int,
     val lane: Int,
     val hitAtMs: Long,
     val holdMs: Long,
-    val stageId: StageId,
+    val kind: RepKind,
     val phase: TrainingPhase,
 )
 
@@ -31,44 +29,40 @@ object FallingNoteChart {
         program: TrainingProgram,
         startedAtMs: Long,
     ): List<FallingNote> {
-        val notes = ArrayList<FallingNote>()
+        val notes = ArrayList<FallingNote>(program.totalReps * 2)
         var nextNoteId = 0
 
         fun addNote(
-            relativeMs: Long,
+            atMs: Long,
             phase: TrainingPhase,
-            stage: TrainingStage,
+            kind: RepKind,
             holdMs: Long,
         ) {
-            if (relativeMs < FALL_MS) return
             notes += FallingNote(
                 id = nextNoteId++,
                 lane = 0,
-                hitAtMs = startedAtMs + relativeMs,
+                hitAtMs = startedAtMs + atMs,
                 holdMs = holdMs,
-                stageId = stage.id,
+                kind = kind,
                 phase = phase,
             )
         }
 
-        var stageStartMs = 0L
-        program.stages.forEach { stage ->
-            for (rep in 0 until stage.reps) {
-                val liftStart = stageStartMs + rep * stage.repDurationMs
-                addNote(
-                    relativeMs = liftStart,
-                    phase = TrainingPhase.LIFT,
-                    stage = stage,
-                    holdMs = if (stage.id == StageId.LONG_HOLD) stage.liftMs else 0L,
-                )
-                addNote(
-                    relativeMs = liftStart + stage.liftMs,
-                    phase = TrainingPhase.RELEASE,
-                    stage = stage,
-                    holdMs = 0L,
-                )
-            }
-            stageStartMs += stage.durationMs
+        var repStartMs = 0L
+        program.reps.forEach { rep ->
+            addNote(
+                atMs = repStartMs,
+                phase = TrainingPhase.LIFT,
+                kind = rep.kind,
+                holdMs = if (rep.kind == RepKind.LONG) rep.liftMs else 0L,
+            )
+            addNote(
+                atMs = repStartMs + rep.liftMs,
+                phase = TrainingPhase.RELEASE,
+                kind = rep.kind,
+                holdMs = 0L,
+            )
+            repStartMs += rep.durationMs
         }
         return notes
     }
