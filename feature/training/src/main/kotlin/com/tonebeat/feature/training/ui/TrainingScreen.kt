@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -48,10 +49,12 @@ import com.tonebeat.feature.training.R
 import com.tonebeat.feature.training.ToneBeatUiState
 import com.tonebeat.rhythm.model.TrainingPhase
 import com.tonebeat.rhythm.model.TrainingState
-import com.tonebeat.rhythm.program.StageId
+import com.tonebeat.rhythm.program.RepKind
 import com.tonebeat.rhythm.program.TrainingProgram
 import com.tonebeat.rhythm.program.TrainingPrograms
 import com.tonebeat.rhythm.time.MonotonicClock
+
+private val LegendKinds = listOf(RepKind.FAST, RepKind.MEDIUM, RepKind.LONG)
 
 @Composable
 fun TrainingScreen(
@@ -76,15 +79,38 @@ fun TrainingScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF031417),
-                        Color(0xFF072528),
-                        Color(0xFF031417),
+            .drawBehind {
+                drawRect(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF0B0F2A),
+                            Color(0xFF11173D),
+                            Color(0xFF070A1C),
+                        ),
                     ),
-                ),
-            ),
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF4B3BFF).copy(alpha = 0.20f),
+                            Color(0xFF2A8CFF).copy(alpha = 0.06f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.5f, size.height * 0.12f),
+                        radius = size.maxDimension * 0.72f,
+                    ),
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF00D9FF).copy(alpha = 0.10f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.9f, size.height * 0.88f),
+                        radius = size.maxDimension * 0.55f,
+                    ),
+                )
+            },
     ) {
         when {
             active -> ActiveContent(
@@ -147,6 +173,44 @@ private fun ImmersiveHeader(
 }
 
 @Composable
+private fun GradientActionButton(
+    text: String,
+    iconRes: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(28.dp)
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .background(
+                Brush.horizontalGradient(listOf(colors.primary, colors.secondary)),
+                shape,
+            ),
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent,
+            contentColor = Color(0xFF061222),
+        ),
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
 private fun IdleContent(
     uiState: ToneBeatUiState,
     onStart: () -> Unit,
@@ -191,36 +255,19 @@ private fun IdleContent(
             number = "50",
             caption = "次",
             accent = colors.primary,
+            secondary = colors.secondary,
             modifier = Modifier
                 .width(190.dp)
                 .height(190.dp),
         )
         Spacer(Modifier.height(22.dp))
-        StageCards(TrainingPrograms.Default)
+        KindCards(TrainingPrograms.Default)
         Spacer(Modifier.height(22.dp))
-        Button(
+        GradientActionButton(
+            text = stringResource(R.string.home_start),
+            iconRes = R.drawable.ic_play_arrow,
             onClick = onStart,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(28.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = colors.primary,
-                contentColor = colors.onPrimary,
-            ),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_play_arrow),
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.home_start),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+        )
         Spacer(Modifier.height(10.dp))
         Text(
             text = stringResource(R.string.home_hint),
@@ -232,7 +279,7 @@ private fun IdleContent(
         Text(
             text = stringResource(R.string.home_today_format, uiState.stats.todaySessions),
             style = MaterialTheme.typography.labelMedium,
-            color = colors.primary.copy(alpha = 0.85f),
+            color = colors.primary.copy(alpha = 0.9f),
         )
         if (uiState.saveFailed || uiState.hasPendingSave) {
             Spacer(Modifier.height(12.dp))
@@ -296,12 +343,13 @@ private fun CountdownContent(
             number = countdown.toString(),
             caption = "准备",
             accent = colors.primary,
+            secondary = colors.secondary,
             modifier = Modifier
                 .width(220.dp)
                 .height(220.dp),
         )
         Spacer(Modifier.weight(1f))
-        StageCards(TrainingPrograms.Default)
+        KindCards(TrainingPrograms.Default)
         Spacer(Modifier.height(14.dp))
         Text(
             text = stringResource(R.string.home_hint),
@@ -313,34 +361,44 @@ private fun CountdownContent(
 }
 
 @Composable
-private fun StageCards(program: TrainingProgram) {
+private fun KindCards(program: TrainingProgram) {
     val colors = MaterialTheme.colorScheme
-    val titles = listOf(R.string.stage_slow_title, R.string.stage_fast_title, R.string.stage_hold_title)
-    val shorts = listOf(R.string.stage_slow_short, R.string.stage_fast_short, R.string.stage_hold_short)
-    val descriptions = listOf(R.string.stage_slow_desc, R.string.stage_fast_desc, R.string.stage_hold_desc)
+    val cardTitles = mapOf(
+        RepKind.FAST to R.string.kind_fast_card_title,
+        RepKind.MEDIUM to R.string.kind_medium_card_title,
+        RepKind.LONG to R.string.kind_long_card_title,
+    )
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        program.stages.forEachIndexed { index, stage ->
-            val accent = stageColor(stage.id, colors)
-            val shape = RoundedCornerShape(16.dp)
+        LegendKinds.forEachIndexed { index, kind ->
+            val accent = kindColor(kind, colors)
+            val shape = RoundedCornerShape(18.dp)
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .background(colors.surfaceContainer.copy(alpha = 0.82f), shape)
-                    .border(1.dp, accent.copy(alpha = 0.35f), shape)
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                colors.surfaceContainerHigh.copy(alpha = 0.92f),
+                                colors.surfaceContainer.copy(alpha = 0.88f),
+                            ),
+                        ),
+                        shape,
+                    )
+                    .border(1.dp, accent.copy(alpha = 0.45f), shape)
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "0${index + 1} · ${stringResource(shorts[index])}",
+                    text = "0${index + 1} · ${stringResource(kindLabelRes(kind))}",
                     style = MaterialTheme.typography.labelSmall,
                     color = accent,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = stringResource(titles[index]),
+                    text = stringResource(cardTitles.getValue(kind)),
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.onSurface,
                     fontWeight = FontWeight.SemiBold,
@@ -348,7 +406,11 @@ private fun StageCards(program: TrainingProgram) {
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = stringResource(descriptions[index]),
+                    text = stringResource(
+                        R.string.kind_card_desc_format,
+                        program.countOf(kind),
+                        (program.durationMsOf(kind) / 1000L).toInt(),
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -368,26 +430,31 @@ private fun ActiveContent(
     val colors = MaterialTheme.colorScheme
     val program = training.program ?: TrainingPrograms.Default
     val cursor = program.cursorFor(training.globalRep.coerceAtLeast(1))
-    val stage = cursor.stage
+    val kind = cursor.kind
     val isLift = training.phase == TrainingPhase.LIFT
-    val accent = if (isLift) stageColor(stage.id, colors) else colors.primary
+    val accent = if (isLift) kindColor(kind, colors) else colors.primary
     val phaseTitleRes = when {
         !isLift -> R.string.phase_release
-        stage.id == StageId.SLOW -> R.string.phase_lift_slow
-        stage.id == StageId.QUICK -> R.string.phase_lift_fast
-        else -> R.string.phase_lift_hold
+        kind == RepKind.FAST -> R.string.phase_lift_fast
+        kind == RepKind.MEDIUM -> R.string.phase_lift_medium
+        else -> R.string.phase_lift_long
     }
     val phaseSubRes = when {
         !isLift -> R.string.phase_sub_release
-        stage.id == StageId.SLOW -> R.string.phase_sub_slow_lift
-        stage.id == StageId.QUICK -> R.string.phase_sub_fast_lift
-        else -> R.string.phase_sub_hold_lift
+        kind == RepKind.FAST -> R.string.phase_sub_fast
+        kind == RepKind.MEDIUM -> R.string.phase_sub_medium
+        else -> R.string.phase_sub_long
     }
     val cueRes = when {
         !isLift -> R.string.cue_release
-        stage.id == StageId.SLOW -> R.string.cue_lift_slow
-        stage.id == StageId.QUICK -> R.string.cue_lift_fast
-        else -> R.string.cue_lift_hold
+        kind == RepKind.FAST -> R.string.cue_lift_fast
+        kind == RepKind.MEDIUM -> R.string.cue_lift_medium
+        else -> R.string.cue_lift_long
+    }
+    val cardTitle = when (kind) {
+        RepKind.FAST -> R.string.kind_fast_card_title
+        RepKind.MEDIUM -> R.string.kind_medium_card_title
+        RepKind.LONG -> R.string.kind_long_card_title
     }
     Column(
         modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
@@ -409,7 +476,7 @@ private fun ActiveContent(
                 )
             }
         }
-        StageProgressRow(
+        RhythmProgressRow(
             program = program,
             currentRep = training.globalRep,
             modifier = Modifier.padding(top = 2.dp),
@@ -417,9 +484,9 @@ private fun ActiveContent(
         Spacer(Modifier.height(10.dp))
         Text(
             text = stringResource(
-                R.string.stage_index_format,
-                cursor.stageIndex + 1,
-                stringResource(stageTitleRes(stage.id)),
+                R.string.kind_active_format,
+                stringResource(kindLabelRes(kind)),
+                stringResource(cardTitle),
             ),
             style = MaterialTheme.typography.labelMedium,
             color = accent,
@@ -459,7 +526,7 @@ private fun ActiveContent(
         Surface(
             shape = RoundedCornerShape(50),
             color = accent.copy(alpha = 0.16f),
-            border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.50f)),
         ) {
             Text(
                 text = stringResource(cueRes),
@@ -506,6 +573,7 @@ private fun CompleteContent(
             number = program.totalReps.toString(),
             caption = "次",
             accent = colors.primary,
+            secondary = colors.secondary,
             modifier = Modifier
                 .width(200.dp)
                 .height(200.dp),
@@ -550,29 +618,12 @@ private fun CompleteContent(
             SaveStatusBanner(uiState = uiState, onRetrySave = onRetrySave)
         }
         Spacer(Modifier.height(24.dp))
-        Button(
+        GradientActionButton(
+            text = stringResource(R.string.complete_again),
+            iconRes = R.drawable.ic_replay,
             onClick = onStart,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(27.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = colors.primary,
-                contentColor = colors.onPrimary,
-            ),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_replay),
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.complete_again),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+            modifier = Modifier.height(54.dp),
+        )
         Spacer(Modifier.height(4.dp))
         TextButton(
             onClick = onCancel,
@@ -599,6 +650,7 @@ private fun GlowRing(
     number: String,
     caption: String,
     accent: Color,
+    secondary: Color,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -608,30 +660,37 @@ private fun GlowRing(
             val radius = size.minDimension / 2f - 10.dp.toPx()
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = 0.22f), Color.Transparent),
+                    colors = listOf(
+                        accent.copy(alpha = 0.20f),
+                        secondary.copy(alpha = 0.10f),
+                        Color.Transparent,
+                    ),
                     center = center,
-                    radius = radius * 1.08f,
+                    radius = radius * 1.1f,
                 ),
-                radius = radius * 1.08f,
+                radius = radius * 1.1f,
                 center = center,
             )
             drawCircle(
-                color = accent.copy(alpha = 0.25f),
+                color = accent.copy(alpha = 0.22f),
                 radius = radius,
                 center = center,
                 style = Stroke(width = 2.dp.toPx()),
             )
             drawArc(
-                color = accent,
+                brush = Brush.sweepGradient(
+                    colors = listOf(accent, secondary, accent),
+                    center = center,
+                ),
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
                 topLeft = Offset(center.x - radius, center.y - radius),
                 size = Size(radius * 2f, radius * 2f),
-                style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+                style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round),
             )
             drawCircle(
-                color = accent.copy(alpha = 0.4f),
+                color = accent.copy(alpha = 0.42f),
                 radius = radius * 0.78f,
                 center = center,
                 style = Stroke(width = 1.dp.toPx()),
@@ -645,19 +704,13 @@ private fun GlowRing(
                     lineHeight = 68.sp,
                 ),
                 fontWeight = FontWeight.Bold,
-                color = accent,
+                color = colors.onBackground,
             )
             Text(
                 text = caption,
                 style = MaterialTheme.typography.labelMedium,
-                color = colors.onSurfaceVariant,
+                color = accent,
             )
         }
     }
-}
-
-private fun stageTitleRes(stageId: StageId): Int = when (stageId) {
-    StageId.SLOW -> R.string.stage_slow_title
-    StageId.QUICK -> R.string.stage_fast_title
-    StageId.LONG_HOLD -> R.string.stage_hold_title
 }

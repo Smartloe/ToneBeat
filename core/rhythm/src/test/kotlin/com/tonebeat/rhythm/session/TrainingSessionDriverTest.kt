@@ -29,11 +29,11 @@ class TrainingSessionDriverTest {
         assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.LIFT)
         assertThat(driver.state.value.globalRep).isEqualTo(1)
 
-        advanceTimeBy(500)
+        advanceTimeBy(300)
         runCurrent()
         assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.RELEASE)
 
-        advanceTimeBy(57_500)
+        advanceTimeBy(57_700)
         runCurrent()
         assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.COMPLETE)
         assertThat(driver.state.value.globalRep).isEqualTo(50)
@@ -65,7 +65,7 @@ class TrainingSessionDriverTest {
         runCurrent()
         advanceTimeBy(1_200)
         runCurrent()
-        assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.LIFT)
+        assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.RELEASE)
         assertThat(driver.state.value.globalRep).isEqualTo(2)
 
         driver.cancelSession()

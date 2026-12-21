@@ -1,92 +1,83 @@
 package com.tonebeat.rhythm.program
 
-enum class StageId(val key: String) {
-    SLOW("slow"),
-    QUICK("quick"),
-    LONG_HOLD("long_hold");
+enum class RepKind(val key: String) {
+    FAST("fast"),
+    MEDIUM("medium"),
+    LONG("long");
 
     companion object {
-        fun fromKey(key: String?): StageId =
-            entries.firstOrNull { it.key == key } ?: SLOW
+        fun fromKey(key: String?): RepKind =
+            entries.firstOrNull { it.key == key } ?: MEDIUM
     }
 }
 
-data class TrainingStage(
-    val id: StageId,
-    val reps: Int,
+data class TrainingRep(
+    val kind: RepKind,
     val liftMs: Long,
     val releaseMs: Long,
 ) {
     init {
-        require(reps > 0 && liftMs > 0 && releaseMs > 0)
+        require(liftMs > 0 && releaseMs > 0)
     }
 
-    val repDurationMs: Long
-        get() = liftMs + releaseMs
-
     val durationMs: Long
-        get() = repDurationMs * reps
+        get() = liftMs + releaseMs
 }
 
 data class TrainingProgram(
-    val stages: List<TrainingStage>,
+    val reps: List<TrainingRep>,
 ) {
     init {
-        require(stages.isNotEmpty())
+        require(reps.isNotEmpty())
     }
 
     val totalReps: Int
-        get() = stages.sumOf { it.reps }
+        get() = reps.size
 
     val totalDurationMs: Long
-        get() = stages.sumOf { it.durationMs }
+        get() = reps.sumOf { it.durationMs }
 
-    val stageStartReps: List<Int> = buildList {
-        var running = 0
-        stages.forEach { stage ->
-            add(running)
-            running += stage.reps
-        }
-    }
+    fun countOf(kind: RepKind): Int = reps.count { it.kind == kind }
 
-    /** 1-based global rep; returns stage-index cursor for active or final rep. */
+    fun durationMsOf(kind: RepKind): Long =
+        reps.filter { it.kind == kind }.sumOf { it.durationMs }
+
+    /** 1-based global rep; returns the rep descriptor for active or final rep. */
     fun cursorFor(globalRep: Int): RepCursor {
         val clamped = globalRep.coerceIn(1, totalReps)
-        var remaining = clamped
-        stages.forEachIndexed { index, stage ->
-            if (remaining <= stage.reps) {
-                return RepCursor(
-                    stageIndex = index,
-                    stage = stage,
-                    repInStage = remaining,
-                    globalRep = clamped,
-                )
-            }
-            remaining -= stage.reps
-        }
-        val lastIndex = stages.lastIndex
-        return RepCursor(lastIndex, stages[lastIndex], stages[lastIndex].reps, totalReps)
+        return RepCursor(rep = reps[clamped - 1], globalRep = clamped)
     }
 }
 
 data class RepCursor(
-    val stageIndex: Int,
-    val stage: TrainingStage,
-    val repInStage: Int,
+    val rep: TrainingRep,
     val globalRep: Int,
-)
+) {
+    val kind: RepKind
+        get() = rep.kind
+}
 
 object TrainingPrograms {
+    private val fastRep = TrainingRep(RepKind.FAST, liftMs = 300, releaseMs = 500)
+    private val mediumRep = TrainingRep(RepKind.MEDIUM, liftMs = 500, releaseMs = 500)
+    private val longRep = TrainingRep(RepKind.LONG, liftMs = 1_300, releaseMs = 1_000)
+
+    // Five 10-rep cycles (11.6 s each) mixing all three slider types:
+    // 25 fast (0.8 s), 15 medium (1.0 s), 10 long holds (2.3 s) = 50 reps / 58 s.
+    private val cycleA = listOf(
+        fastRep, fastRep, mediumRep, fastRep, longRep,
+        fastRep, fastRep, mediumRep, longRep, mediumRep,
+    )
+    private val cycleB = listOf(
+        fastRep, mediumRep, fastRep, longRep, fastRep,
+        fastRep, mediumRep, fastRep, mediumRep, longRep,
+    )
+
     /**
-     * One-minute immersive program matching the three-stage reference:
-     * 15 slow lifts (1.0s each), 25 quick pulses (0.8s each), 10 long holds
-     * (2.3s each). Total 50 reps / 58 seconds.
+     * One-minute mixed-rhythm program: quick, medium and long-hold sliders
+     * interleave throughout instead of running in separate blocks.
      */
     val Default = TrainingProgram(
-        stages = listOf(
-            TrainingStage(StageId.SLOW, reps = 15, liftMs = 500, releaseMs = 500),
-            TrainingStage(StageId.QUICK, reps = 25, liftMs = 300, releaseMs = 500),
-            TrainingStage(StageId.LONG_HOLD, reps = 10, liftMs = 1_300, releaseMs = 1_000),
-        ),
+        reps = cycleA + cycleB + cycleA + cycleB + cycleA,
     )
 }
