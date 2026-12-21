@@ -7,12 +7,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -23,15 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -87,10 +81,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination(val route: String, val labelRes: Int) {
-    TRAINING("training", R.string.nav_training),
-    STATS("stats", R.string.nav_stats),
-    SETTINGS("settings", R.string.nav_settings),
+private enum class Destination(
+    val route: String,
+    val labelRes: Int,
+    val iconRes: Int,
+) {
+    TRAINING("training", R.string.nav_training, R.drawable.ic_nav_training),
+    STATS("stats", R.string.nav_stats, R.drawable.ic_nav_stats),
+    SETTINGS("settings", R.string.nav_settings, R.drawable.ic_nav_settings),
 }
 
 @Composable
@@ -98,65 +96,16 @@ private fun DestinationIcon(
     destination: Destination,
     selected: Boolean,
 ) {
-    val color = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-    }
-    Canvas(modifier = Modifier.size(26.dp)) {
-        val stroke = 2.2.dp.toPx()
-        when (destination) {
-            Destination.TRAINING -> {
-                drawCircle(
-                    color = color,
-                    radius = size.minDimension * 0.36f,
-                    style = Stroke(width = stroke),
-                )
-                drawCircle(
-                    color = color,
-                    radius = size.minDimension * 0.09f,
-                )
-            }
-
-            Destination.STATS -> {
-                val barWidth = size.width * 0.16f
-                val gap = size.width * 0.12f
-                val startX = size.width * 0.14f
-                val heights = listOf(0.32f, 0.56f, 0.44f)
-                heights.forEachIndexed { index, fraction ->
-                    val height = size.height * fraction
-                    drawRoundRect(
-                        color = color,
-                        topLeft = Offset(
-                            x = startX + index * (barWidth + gap),
-                            y = size.height * 0.86f - height,
-                        ),
-                        size = Size(barWidth, height),
-                        cornerRadius = CornerRadius(barWidth / 2f),
-                    )
-                }
-            }
-
-            Destination.SETTINGS -> {
-                val rows = listOf(0.28f to 0.34f, 0.5f to 0.68f, 0.72f to 0.46f)
-                rows.forEach { (yFraction, knobFraction) ->
-                    val y = size.height * yFraction
-                    drawLine(
-                        color = color,
-                        start = Offset(size.width * 0.14f, y),
-                        end = Offset(size.width * 0.86f, y),
-                        strokeWidth = stroke,
-                        cap = StrokeCap.Round,
-                    )
-                    drawCircle(
-                        color = color,
-                        radius = size.minDimension * 0.10f,
-                        center = Offset(size.width * knobFraction, y),
-                    )
-                }
-            }
-        }
-    }
+    Icon(
+        painter = painterResource(destination.iconRes),
+        contentDescription = null,
+        tint = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+        },
+        modifier = Modifier.size(24.dp),
+    )
 }
 
 @Composable
@@ -255,7 +204,7 @@ fun ToneBeatApp(viewModel: ToneBeatViewModel) {
 
     // Never let an update dialog steal window focus during an active session;
     // focus loss intentionally cancels training.
-    if (!uiState.training.phase.isActive) {
+    if (!uiState.training.phase.isActive && uiState.countdown == 0) {
         UpdatePrompt(
             update = uiState.update,
             appVersionName = uiState.appVersionName,
