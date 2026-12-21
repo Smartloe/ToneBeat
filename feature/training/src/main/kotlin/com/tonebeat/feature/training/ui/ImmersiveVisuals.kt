@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -40,6 +41,7 @@ import com.tonebeat.rhythm.visual.FallingNoteChart
 import kotlinx.coroutines.isActive
 import java.util.Locale
 import kotlin.math.min
+import kotlin.math.sin
 
 /** Single accent used by the industrial paper theme for active blocks/calipers. */
 val IndustrialAccent = Color(0xFFFF4D00)
@@ -47,6 +49,7 @@ val IndustrialAccent = Color(0xFFFF4D00)
 const val FLOW_SPEED_DP_PER_SEC = 100f
 const val BASELINE_RATIO = 0.68f
 const val REST_CALIPER_DP = 144f
+private const val RIPPLE_DURATION_MS = 420L
 
 fun blockWidthDp(kind: RepKind): Float = when (kind) {
     RepKind.FAST -> 68f
@@ -203,6 +206,55 @@ private fun DrawScope.drawIndustrialBoard(
         nowMs >= it.hitAtMs && nowMs < it.hitAtMs + it.durationMs
     }
 
+    // Strike ripples and release pulses drawn behind the falling blocks.
+    for (note in notes) {
+        val strikeAge = nowMs - note.hitAtMs
+        if (strikeAge in 0 until RIPPLE_DURATION_MS) {
+            val t = strikeAge.toFloat() / RIPPLE_DURATION_MS
+            val radius = 22.dp.toPx() + t * 72.dp.toPx()
+            drawOval(
+                color = IndustrialAccent.copy(alpha = (1f - t) * 0.55f),
+                topLeft = Offset(centerX - radius, baselineY - radius * 0.32f),
+                size = Size(radius * 2f, radius * 0.64f),
+                style = Stroke(width = 1.5.dp.toPx()),
+            )
+            val delayed = strikeAge - 90L
+            if (delayed > 0L) {
+                val t2 = delayed.toFloat() / RIPPLE_DURATION_MS
+                if (t2 < 1f) {
+                    val r2 = 16.dp.toPx() + t2 * 56.dp.toPx()
+                    drawOval(
+                        color = ink.copy(alpha = (1f - t2) * 0.36f),
+                        topLeft = Offset(centerX - r2, baselineY - r2 * 0.32f),
+                        size = Size(r2 * 2f, r2 * 0.64f),
+                        style = Stroke(width = 1.2.dp.toPx()),
+                    )
+                }
+            }
+        }
+        val releaseAge = nowMs - (note.hitAtMs + note.durationMs)
+        if (releaseAge in 0 until 280L) {
+            val t = releaseAge / 280f
+            val spread = 10.dp.toPx() + t * 26.dp.toPx()
+            drawLine(
+                color = ink.copy(alpha = (1f - t) * 0.38f),
+                start = Offset(centerX - spread, baselineY),
+                end = Offset(centerX + spread, baselineY),
+                strokeWidth = 1.dp.toPx(),
+            )
+        }
+    }
+
+    // Contact flare under the active block.
+    if (activeNote != null) {
+        val activeWidth = blockWidthDp(activeNote.kind).dp.toPx()
+        drawRect(
+            color = IndustrialAccent.copy(alpha = 0.16f),
+            topLeft = Offset(centerX - activeWidth / 2f - 16.dp.toPx(), baselineY - 4.dp.toPx()),
+            size = Size(activeWidth + 32.dp.toPx(), 8.dp.toPx()),
+        )
+    }
+
     // 4. Falling blocks, hard-clipped at the baseline.
     val activeLabelStyle = TextStyle(
         color = ink,
@@ -229,15 +281,81 @@ private fun DrawScope.drawIndustrialBoard(
             topLeft = Offset(left, topY),
             size = Size(width, drawHeight),
         )
+
+        // Internal energy effects clipped to the sharp block.
+        clipRect(left = left, top = topY, right = left + width, bottom = topY + drawHeight) {
+            if (note.kind == RepKind.LONG) {
+                val waveColor = if (isActive) Color(0xFFF2F1EC) else IndustrialAccent
+                val waveAlpha = if (isActive) 0.72f else 0.58f
+                drawFlowWave(
+                    cx = centerX,
+                    topY = topY,
+                    bottomY = topY + drawHeight,
+                    width = width,
+                    color = waveColor.copy(alpha = waveAlpha),
+                    nowMs = nowMs,
+                    phaseDirection = 1f,
+                )
+                if (isActive) {
+                    drawFlowWave(
+                        cx = centerX,
+                        topY = topY,
+                        bottomY = topY + drawHeight,
+                        width = width * 0.72f,
+                        color = ink.copy(alpha = 0.55f),
+                        nowMs = nowMs,
+                        phaseDirection = -1f,
+                    )
+                }
+            }
+            if (isActive) {
+                // Upward-flowing shimmer scanlines.
+                val spacing = 18.dp.toPx()
+                val offset = (nowMs / 1000f * 52.dp.toPx()) % spacing
+                var lineY = topY + spacing - offset
+                while (lineY < topY + drawHeight) {
+                    drawRect(
+                        color = Color.White.copy(alpha = 0.18f),
+                        topLeft = Offset(left, lineY),
+                        size = Size(width, 2.dp.toPx()),
+                    )
+                    lineY += spacing
+                }
+                // Small diamond core on fast/medium slider heads.
+                if (note.kind != RepKind.LONG && drawHeight > 14.dp.toPx()) {
+                    val diamondY = topY + drawHeight / 2f
+                    val diamondR = 7.dp.toPx()
+                    val diamond = Path().apply {
+                        moveTo(centerX, diamondY - diamondR)
+                        lineTo(centerX + diamondR, diamondY)
+                        lineTo(centerX, diamondY + diamondR)
+                        lineTo(centerX - diamondR, diamondY)
+                        close()
+                    }
+                    drawPath(
+                        path = diamond,
+                        color = Color.White.copy(alpha = 0.86f),
+                    )
+                }
+            }
+        }
+
         if (isActive) {
             val remainingSec = ((endAt - nowMs) / 1000f).coerceAtLeast(0f)
             val label = String.format(Locale.US, "%.1fs", remainingSec)
             val layout = textMeasurer.measure(label, activeLabelStyle)
-            val maxX = (w - layout.size.width - 8.dp.toPx()).coerceAtLeast(0f)
-            val labelX = (left + width + 18.dp.toPx()).coerceAtMost(maxX)
+            val maxX = (w - layout.size.width - 16.dp.toPx()).coerceAtLeast(0f)
+            val labelX = (left + width + 22.dp.toPx()).coerceAtMost(maxX)
+            val labelTop = baselineY - 10.dp.toPx() - layout.size.height
+            drawRect(
+                color = ink.copy(alpha = 0.55f),
+                topLeft = Offset(labelX - 5.dp.toPx(), labelTop - 2.dp.toPx()),
+                size = Size(layout.size.width + 10.dp.toPx(), layout.size.height + 4.dp.toPx()),
+                style = Stroke(width = 1.dp.toPx()),
+            )
             drawText(
                 textLayoutResult = layout,
-                topLeft = Offset(labelX, baselineY - 8.dp.toPx() - layout.size.height),
+                topLeft = Offset(labelX, labelTop),
             )
         }
     }
@@ -282,6 +400,44 @@ private fun DrawScope.drawIndustrialBoard(
         )
     }
 
+    // Rising sparks while an active block is being consumed.
+    if (activeNote != null) {
+        val timeSec = nowMs / 1000f
+        val activeWidth = blockWidthDp(activeNote.kind).dp.toPx()
+        for (i in 0 until 7) {
+            val phase = ((timeSec * 0.85f + i * 0.143f) % 1f + 1f) % 1f
+            val spread = (((i * 37) % 9) - 4) / 4f
+            val x = centerX + spread * (activeWidth * 0.5f + 16.dp.toPx())
+            val y = baselineY - 4.dp.toPx() - phase * 74.dp.toPx()
+            val alpha = (1f - phase) * 0.68f
+            val size = (2.4.dp.toPx() + (i % 2) * 1.2.dp.toPx()) * (1f - phase * 0.35f)
+            drawRect(
+                color = (if (i % 3 == 0) ink else IndustrialAccent).copy(alpha = alpha),
+                topLeft = Offset(x - size / 2f, y - size / 2f),
+                size = Size(size, size),
+            )
+        }
+    }
+
+    // Square burst particles at the exact strike moment.
+    for (note in notes) {
+        val strikeAge = nowMs - note.hitAtMs
+        if (strikeAge in 0 until RIPPLE_DURATION_MS) {
+            val t = strikeAge.toFloat() / RIPPLE_DURATION_MS
+            for (i in 0 until 6) {
+                val direction = (((i * 5) % 11) - 5) / 5f
+                val x = centerX + direction * (10.dp.toPx() + t * 44.dp.toPx())
+                val y = baselineY - t * (28.dp.toPx() + (i % 3) * 8.dp.toPx())
+                val size = 3.dp.toPx() * (1f - t * 0.6f)
+                drawRect(
+                    color = ink.copy(alpha = (1f - t) * 0.55f),
+                    topLeft = Offset(x - size / 2f, y - size / 2f),
+                    size = Size(size, size),
+                )
+            }
+        }
+    }
+
     // 6. Hairline session progress bar below the baseline.
     val barY = baselineY + 34.dp.toPx()
     val barMargin = 20.dp.toPx()
@@ -297,6 +453,41 @@ private fun DrawScope.drawIndustrialBoard(
         color = if (clamping) IndustrialAccent else ink,
         topLeft = Offset(barMargin, barY),
         size = Size(fullBarWidth * progress, 2.dp.toPx()),
+    )
+}
+
+private fun DrawScope.drawFlowWave(
+    cx: Float,
+    topY: Float,
+    bottomY: Float,
+    width: Float,
+    color: Color,
+    nowMs: Long,
+    phaseDirection: Float,
+) {
+    if (bottomY - topY < 2.dp.toPx()) return
+    val path = Path()
+    val amplitude = width * 0.24f
+    val step = 3.dp.toPx()
+    val wavelength = 22.dp.toPx()
+    val seconds = nowMs / 1000f
+    var y = topY
+    var first = true
+    while (y <= bottomY) {
+        val phase = (y / wavelength) * phaseDirection - seconds * 4.2f
+        val x = cx + sin(phase) * amplitude
+        if (first) {
+            path.moveTo(x, y)
+            first = false
+        } else {
+            path.lineTo(x, y)
+        }
+        y += step
+    }
+    drawPath(
+        path = path,
+        color = color,
+        style = Stroke(width = 1.6.dp.toPx()),
     )
 }
 
