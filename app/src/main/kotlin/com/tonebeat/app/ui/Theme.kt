@@ -4,7 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -12,44 +12,44 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// "Aurora" dark palette: deep indigo canvas, electric cyan primary (fast),
-// lavender secondary (medium), warm coral tertiary (long hold).
-private val AuroraColors = darkColorScheme(
-    primary = Color(0xFF5CE9FF),
-    onPrimary = Color(0xFF002B33),
-    primaryContainer = Color(0xFF0B4B59),
-    onPrimaryContainer = Color(0xFFB8F6FF),
-    secondary = Color(0xFFA78BFA),
-    onSecondary = Color(0xFF24115C),
-    secondaryContainer = Color(0xFF382875),
-    onSecondaryContainer = Color(0xFFE7DDFF),
-    tertiary = Color(0xFFFF9E7A),
-    onTertiary = Color(0xFF4A1606),
-    tertiaryContainer = Color(0xFF5A2616),
-    onTertiaryContainer = Color(0xFFFFDDD0),
-    background = Color(0xFF070A1C),
-    onBackground = Color(0xFFF2F1FF),
-    surface = Color(0xFF0D122B),
-    onSurface = Color(0xFFF2F1FF),
-    surfaceVariant = Color(0xFF1A2146),
-    onSurfaceVariant = Color(0xFFA9B1DC),
-    outline = Color(0xFF4A5588),
-    outlineVariant = Color(0xFF252D59),
-    surfaceDim = Color(0xFF050818),
-    surfaceBright = Color(0xFF1B2450),
-    surfaceContainerLowest = Color(0xFF050818),
-    surfaceContainerLow = Color(0xFF0A0F24),
-    surfaceContainer = Color(0xFF101631),
-    surfaceContainerHigh = Color(0xFF161E42),
-    surfaceContainerHighest = Color(0xFF1D2753),
-    inverseSurface = Color(0xFFF2F1FF),
-    inverseOnSurface = Color(0xFF0D122B),
-    inversePrimary = Color(0xFF00687A),
+// Minimal light "Aurora" palette: soft off-white canvas, deep cyan primary
+// (fast), violet secondary (medium), coral tertiary (long hold).
+private val AuroraColors = lightColorScheme(
+    primary = Color(0xFF007A94),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFB8ECF7),
+    onPrimaryContainer = Color(0xFF002B33),
+    secondary = Color(0xFF6246D9),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE5DEFF),
+    onSecondaryContainer = Color(0xFF1E1150),
+    tertiary = Color(0xFFBE4A20),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFDBD0),
+    onTertiaryContainer = Color(0xFF3D1200),
+    background = Color(0xFFF6F7FB),
+    onBackground = Color(0xFF171A2C),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF171A2C),
+    surfaceVariant = Color(0xFFE8EBF5),
+    onSurfaceVariant = Color(0xFF5E6580),
+    outline = Color(0xFF9BA2BC),
+    outlineVariant = Color(0xFFDDE2EE),
+    surfaceDim = Color(0xFFD8DCEA),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF7F8FC),
+    surfaceContainer = Color(0xFFF0F2F9),
+    surfaceContainerHigh = Color(0xFFFAFBFF),
+    surfaceContainerHighest = Color(0xFFE8EBF5),
+    inverseSurface = Color(0xFF1C2033),
+    inverseOnSurface = Color(0xFFF5F6FC),
+    inversePrimary = Color(0xFF7ADCEE),
     scrim = Color(0xFF000000),
-    error = Color(0xFFFF8FA3),
-    onError = Color(0xFF4A0011),
-    errorContainer = Color(0xFF5C1728),
-    onErrorContainer = Color(0xFFFFD9DF),
+    error = Color(0xFFB3261E),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
 )
 
 private val ToneBeatTypography = Typography().let { base ->
@@ -136,11 +136,11 @@ private val ToneBeatShapes = Shapes(
 
 @Composable
 fun ToneBeatTheme(
-    darkTheme: Boolean = true,
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    // Immersive experience is intentionally always dark regardless of the
-    // system light/dark setting.
+    // The app intentionally uses one minimal light theme regardless of the
+    // system dark/light setting.
     MaterialTheme(
         colorScheme = AuroraColors,
         typography = ToneBeatTypography,

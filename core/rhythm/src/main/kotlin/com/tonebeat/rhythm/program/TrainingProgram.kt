@@ -58,12 +58,12 @@ data class RepCursor(
 }
 
 object TrainingPrograms {
-    private val fastRep = TrainingRep(RepKind.FAST, liftMs = 300, releaseMs = 500)
-    private val mediumRep = TrainingRep(RepKind.MEDIUM, liftMs = 500, releaseMs = 500)
-    private val longRep = TrainingRep(RepKind.LONG, liftMs = 1_300, releaseMs = 1_000)
+    private val fastRep = TrainingRep(RepKind.FAST, liftMs = 400, releaseMs = 800)
+    private val mediumRep = TrainingRep(RepKind.MEDIUM, liftMs = 800, releaseMs = 1_000)
+    private val longRep = TrainingRep(RepKind.LONG, liftMs = 1_500, releaseMs = 1_500)
 
-    // Five 10-rep cycles (11.6 s each) mixing all three slider types:
-    // 25 fast (0.8 s), 15 medium (1.0 s), 10 long holds (2.3 s) = 50 reps / 58 s.
+    // Five 10-rep cycles (17.4 s each) mixing all three slider types:
+    // 25 fast (1.2 s), 15 medium (1.8 s), 10 long holds (3.0 s) = 50 reps / 87 s.
     private val cycleA = listOf(
         fastRep, fastRep, mediumRep, fastRep, longRep,
         fastRep, fastRep, mediumRep, longRep, mediumRep,

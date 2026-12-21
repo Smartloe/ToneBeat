@@ -19,9 +19,9 @@ class FallingNoteChartTest {
         assertThat(notes.first().hitAtMs).isEqualTo(started)
         assertThat(notes.first().phase).isEqualTo(TrainingPhase.LIFT)
         assertThat(notes.first().kind).isEqualTo(RepKind.FAST)
-        assertThat(notes[1].hitAtMs).isEqualTo(started + 300L)
+        assertThat(notes[1].hitAtMs).isEqualTo(started + 400L)
         assertThat(notes[1].phase).isEqualTo(TrainingPhase.RELEASE)
-        assertThat(notes.last().hitAtMs).isEqualTo(started + program.totalDurationMs - 500L)
+        assertThat(notes.last().hitAtMs).isEqualTo(started + program.totalDurationMs - 1_000L)
         assertThat(notes.all { it.hitAtMs in started..(started + program.totalDurationMs) }).isTrue()
 
         val lifts = notes.filter { it.phase == TrainingPhase.LIFT }
@@ -40,7 +40,7 @@ class FallingNoteChartTest {
         val holds = notes.filter { it.holdMs > 0L }
         assertThat(holds).hasSize(10)
         assertThat(holds.all { it.kind == RepKind.LONG }).isTrue()
-        assertThat(holds.all { it.phase == TrainingPhase.LIFT && it.holdMs == 1_300L }).isTrue()
+        assertThat(holds.all { it.phase == TrainingPhase.LIFT && it.holdMs == 1_500L }).isTrue()
 
         val liftKinds = notes.filter { it.phase == TrainingPhase.LIFT }.map { it.kind }
         assertThat(liftKinds.take(5)).containsExactly(

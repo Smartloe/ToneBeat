@@ -110,9 +110,9 @@
     <string name="dialog_ok">确定</string>
     <string name="dialog_cancel">取消</string>
 
-    <string name="immersive_duration_pill">约 1 分钟</string>
+    <string name="immersive_duration_pill">约 1 分 30 秒</string>
     <string name="home_title">混合节奏</string>
-    <string name="home_subtitle">滑块到线收紧 · 跟着节拍完成</string>
+    <string name="home_subtitle">约 1 分 30 秒 · 滑块到线收紧</string>
     <string name="home_start">开始练习</string>
     <string name="home_hint">3-2-1 倒计时 · 无需操作屏幕</string>
     <string name="kind_fast_label">快收</string>

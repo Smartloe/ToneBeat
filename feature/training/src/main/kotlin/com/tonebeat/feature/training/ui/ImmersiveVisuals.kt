@@ -155,12 +155,12 @@ private fun DrawScope.drawFallingBoard(
     }
 
     drawRoundRect(
-        color = Color(0xFF0B0F22),
+        color = colors.surface,
         size = Size(w, h),
         cornerRadius = CornerRadius(boardCorner, boardCorner),
     )
     drawRoundRect(
-        color = Color.White.copy(alpha = 0.07f),
+        color = colors.outlineVariant,
         size = Size(w, h),
         cornerRadius = CornerRadius(boardCorner, boardCorner),
         style = Stroke(width = 1.dp.toPx()),
@@ -197,13 +197,13 @@ private fun DrawScope.drawFallingBoard(
     clipPath(boardPath) {
         // Single lane rail.
         drawRoundRect(
-            color = Color(0xFF131A3A),
+            color = colors.surfaceContainer,
             topLeft = Offset(laneLeft, 0f),
             size = Size(laneWidth, laneBottom),
             cornerRadius = CornerRadius(16.dp.toPx()),
         )
         drawRoundRect(
-            color = phaseAccent.copy(alpha = 0.18f),
+            color = phaseAccent.copy(alpha = 0.28f),
             topLeft = Offset(laneLeft, 0f),
             size = Size(laneWidth, laneBottom),
             cornerRadius = CornerRadius(16.dp.toPx()),
@@ -212,13 +212,13 @@ private fun DrawScope.drawFallingBoard(
 
         // Receptor pad on the judgment line.
         drawRoundRect(
-            color = Color(0xFF070B1F),
+            color = colors.surfaceContainerHighest,
             topLeft = Offset(centerX - noteWidth / 2f, hitY - noteHeight / 2f),
             size = Size(noteWidth, noteHeight),
             cornerRadius = receptorCorner,
         )
         drawRoundRect(
-            color = phaseAccent.copy(alpha = 0.32f),
+            color = phaseAccent.copy(alpha = 0.42f),
             topLeft = Offset(centerX - noteWidth / 2f, hitY - noteHeight / 2f),
             size = Size(noteWidth, noteHeight),
             cornerRadius = receptorCorner,
@@ -317,14 +317,14 @@ private fun DrawScope.drawFallingBoard(
         if (glow > 0f) {
             val center = Offset(centerX, hitY)
             drawCircle(
-                color = phaseAccent.copy(alpha = 0.12f * glow),
+                color = phaseAccent.copy(alpha = 0.10f * glow),
                 radius = 42.dp.toPx(),
                 center = center,
             )
             val left = centerX - noteWidth / 2f
             val top = hitY - noteHeight / 2f
             drawRoundRect(
-                color = phaseAccent.copy(alpha = 0.28f * glow),
+                color = phaseAccent.copy(alpha = 0.20f * glow),
                 topLeft = Offset(left, top),
                 size = Size(noteWidth, noteHeight),
                 cornerRadius = receptorCorner,
@@ -348,7 +348,7 @@ private fun DrawScope.drawFallingBoard(
                 if (age in 0 until FallingNoteChart.HIT_GLOW_MS) {
                     val fraction = age.toFloat() / FallingNoteChart.HIT_GLOW_MS
                     drawCircle(
-                        color = accent.copy(alpha = (1f - fraction) * 0.55f),
+                        color = accent.copy(alpha = (1f - fraction) * 0.50f),
                         radius = noteWidth * 0.42f + fraction * 18.dp.toPx(),
                         center = Offset(centerX, hitY),
                         style = Stroke(width = 1.8.dp.toPx() * (1f - 0.5f * fraction)),
@@ -375,7 +375,7 @@ private fun DrawScope.drawNoteHead(
         cornerRadius = corner,
     )
     drawRoundRect(
-        color = Color.White.copy(alpha = 0.28f * alpha),
+        color = Color.White.copy(alpha = 0.50f * alpha),
         topLeft = topLeft,
         size = Size(width, height),
         cornerRadius = corner,
@@ -397,13 +397,13 @@ private fun DrawScope.drawHoldBody(
     val bodyHeight = bottomY - topY
     val corner = CornerRadius(9.dp.toPx())
     drawRoundRect(
-        color = accent.copy(alpha = 0.32f * alpha),
+        color = accent.copy(alpha = 0.24f * alpha),
         topLeft = topLeft,
         size = Size(bodyWidth, bodyHeight),
         cornerRadius = corner,
     )
     drawRoundRect(
-        color = accent.copy(alpha = 0.75f * alpha),
+        color = accent.copy(alpha = 0.65f * alpha),
         topLeft = topLeft,
         size = Size(bodyWidth, bodyHeight),
         cornerRadius = corner,
