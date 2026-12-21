@@ -55,6 +55,10 @@ CI 在 `.github/workflows/android-ci.yml` 中执行同样的三条任务。Codex
 - 权限：`VIBRATE`、`POST_NOTIFICATIONS`（Android 13+ 按需）、`INTERNET`（仅更新）、`REQUEST_INSTALL_PACKAGES`（把更新 APK 交给系统安装器）；WorkManager 合并 `WAKE_LOCK`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_NETWORK_STATE`，其 `FOREGROUND_SERVICE` 声明已显式移除。无精确闹钟、相机、麦克风或健康数据权限。
 - 统计以 `sessionId` 幂等；同一组完成只记一次；取消或未完成不记。
 
+## 小红书小工具版
+
+仓库内 `minitool/` 提供离线 H5 小工具版（无 Apple 开发者账号/签名过期问题），产物为 `dist/ToneBeat-minitool.zip`。功能包含 50 次混合节奏 / 约 87 秒、3-2-1 倒计时、AXIS 工业纸感界面与 K-FLOW 特效、本地统计/设置、配乐、震动（9.50+）、屏幕常亮（9.55+）、分享（9.53+）；后台每日提醒和线上排行榜受平台能力限制不包含。详见 [docs/minitool.md](docs/minitool.md)。
+
 ## 已知限制（MVP）
 
 - 只有本地存储与单机记录；没有账号、同步、导出或跨设备迁移。
