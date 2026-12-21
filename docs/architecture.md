@@ -25,17 +25,18 @@
 - 进度写入 `MutableFloatState`，只在 Canvas 的绘制阶段读取，不驱动整页重组；系统关闭动画时使用各阶段静态半径 + 文字倒计时。
 - 触感/提示音由 `ToneBeatViewModel` 消费引擎 Effect 时调用；绝不在 Composable 中触发。
 - 震动使用 `USAGE_TOUCH` 普通触感用途，不申请闹钟用途，不绕过系统策略；提示音与背景音乐使用 `USAGE_MEDIA`（媒体音量通道，不受系统触摸音开关影响），默认关闭，打开开关时会立即播放一声试听。
-- 配乐 `program_music.m4a` 为 58 秒文件，`MediaPlayer` 在会话 active 时从头播放，完成/取消/退后台停止；提示音由 `SoundPool` 叠加，默认关闭，打开开关时立即试听一声。
+- 配乐 `program_music.m4a` 为 58 秒文件，`MediaPlayer` 在会话 active 时从头循环播放（87 秒会话会在 58 秒处重播），完成/取消/退后台停止；提示音由 `SoundPool` 叠加，默认关闭，打开开关时立即试听一声。
 
 ## 混合节奏单轨流程
 
-- 单一 `TrainingPrograms.Default` 显式保存 50 个 `TrainingRep(kind, liftMs, releaseMs)`：五个 10 次循环交替排列快收 25 次（300ms + 500ms = 800ms）、中等 15 次（500ms + 500ms = 1000ms）、长保持 10 次（1300ms + 1000ms = 2300ms），共 50 次 / 58 秒。三类滑块混合出现，不再分成三段。阶段/次数由引擎时间推进，无触屏判定。
+- 单一 `TrainingPrograms.Default` 显式保存 50 个 `TrainingRep(kind, liftMs, releaseMs)`：五个 10 次循环（每轮 17.4 秒）交替排列快收 25 次（400ms + 800ms = 1200ms）、中等 15 次（800ms + 1000ms = 1800ms）、长保持 10 次（1500ms + 1500ms = 3000ms），共 50 次 / 87 秒。三类滑块混合出现，不再分成三段。阶段/次数由引擎时间推进，无触屏判定。
 - `TrainingEngine` 每次按 `program.cursorFor(globalRep)` 取当前 `kind` 与升降时长，`TrainingState` 只保留 `globalRep`，不再有阶段索引；`TrainingSessionDriver` 仍以单调时钟单协程推进。
 - `ToneBeatViewModel.startTraining()` 先进入 3 秒本地倒计时状态（`countdown=3→2→1`），再调用 `driver.start(program)`；取消/退后台/失焦会取消倒计时且不开始。倒计时不属于打卡时长。
-- `TrainingPhase`: `IDLE / LIFT / RELEASE / COMPLETE`。每次阶段切换产生 `PhaseCue`，`LIFT` 与 `RELEASE` 分别触发提示音与震动；整轮完成产生唯一 `Completed(totalReps=50, durationMs=58000)` 并按既有 `sessionId` 幂等记录一组 / 50 次 / 58 秒。
-- 界面：`FallingNoteChart` 是 `:core:rhythm` 的纯逻辑排程，为每个 `TrainingRep` 的 `LIFT` / `RELEASE` 起点各生成一个单轨音符（全部位于居中轨道 `lane=0`），共 100 个；不跳过开头音符，因此从会话第 0ms 起每个提示都与滑块落到判定线同一时刻；长保持的 `LIFT` 音符带 1300ms 长条 `holdMs`。`FallingRhythmStage` 用帧回调读取同一单调时钟绘制：画面正中一条发光轨道、音符由上向下掉落，到判定线时接收器与扩散光环发光；长保持音符到线后钉在判定线、长条逐渐消耗；画面不接收触控、不计分、不参与判定。`SessionProgressBar` 只显示整轮细进度条；首页用三色圆点图例标识快收 / 中等 / 长保持。
-- 配色为简约 Aurora 深色主题：纯平深靛紫背景，快收霓虹青（primary）、中等薰衣草紫（secondary）、长保持珊瑚橙（tertiary）；不叠渐变与装饰层，主按钮为纯色，轨道面板为扁平深色。
-- 配乐 `program_music.m4a` 58 秒随会话播放并在完成/取消/退后台停止；每个阶段边界仍由 `PhaseCue` 触发震动与提示音（`SoundPool`，默认关闭）。
+- `TrainingPhase`: `IDLE / LIFT / RELEASE / COMPLETE`。每次阶段切换产生 `PhaseCue`，`LIFT` 与 `RELEASE` 分别触发提示音与震动；整轮完成产生唯一 `Completed(totalReps=50, durationMs=87000)` 并按既有 `sessionId` 幂等记录一组 / 50 次 / 87 秒。
+- 界面：`FallingNoteChart` 是 `:core:rhythm` 的纯逻辑排程，为每个 `TrainingRep` 的 `LIFT` / `RELEASE` 起点各生成一个单轨音符（全部位于居中轨道 `lane=0`），共 100 个；不跳过开头音符，因此从会话第 0ms 起每个提示都与滑块落到判定线同一时刻；长保持的 `LIFT` 音符带 1500ms 长条 `holdMs`。`FallingRhythmStage` 用帧回调读取同一单调时钟绘制：画面正中一条发光轨道、音符由上向下掉落，到判定线时接收器与扩散光环发光；长保持音符到线后钉在判定线、长条逐渐消耗；画面不接收触控、不计分、不参与判定。`SessionProgressBar` 只显示整轮细进度条；首页用三色圆点图例标识快收 / 中等 / 长保持。
+- 配色为简约浅色 Aurora 主题：柔和灰白背景（`#F6F7FB`）、白色表面与浅灰蓝描边；快收深青（primary `#007A94`）、中等紫罗兰（secondary `#6246D9`）、长保持珊瑚橙（tertiary `#BE4A20`）；不叠渐变与装饰层，主按钮为纯色，轨道面板为白底浅轨道。状态栏/导航栏为深色图标，夜间模式资源也固定浅色。
+- 配乐 `program_music.m4a` 58 秒随会话循环播放并在完成/取消/退后台停止；每个阶段边界仍由 `PhaseCue` 触发震动与提示音（`SoundPool`，默认关闭）。
+
 ## 数据
 
 两个独立 typed DataStore + kotlinx.serialization JSON：

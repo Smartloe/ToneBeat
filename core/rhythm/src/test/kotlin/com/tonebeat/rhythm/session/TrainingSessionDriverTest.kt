@@ -15,7 +15,7 @@ import org.junit.Test
 class TrainingSessionDriverTest {
 
     @Test
-    fun `virtual time completes the 58 second program automatically`() = runTest {
+    fun `virtual time completes the 87 second program automatically`() = runTest {
         val clock = MonotonicClock { testScheduler.currentTime }
         val effects = mutableListOf<TrainingEffect>()
         val driver = TrainingSessionDriver(
@@ -29,20 +29,20 @@ class TrainingSessionDriverTest {
         assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.LIFT)
         assertThat(driver.state.value.globalRep).isEqualTo(1)
 
-        advanceTimeBy(300)
+        advanceTimeBy(400)
         runCurrent()
         assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.RELEASE)
 
-        advanceTimeBy(57_700)
+        advanceTimeBy(86_600)
         runCurrent()
         assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.COMPLETE)
         assertThat(driver.state.value.globalRep).isEqualTo(50)
-        assertThat(driver.state.value.completedAtMs).isEqualTo(58_000)
+        assertThat(driver.state.value.completedAtMs).isEqualTo(87_000)
 
         val completed = effects.filterIsInstance<TrainingEffect.Completed>()
         assertThat(completed).hasSize(1)
         assertThat(completed.single().totalReps).isEqualTo(50)
-        assertThat(completed.single().durationMs).isEqualTo(58_000)
+        assertThat(completed.single().durationMs).isEqualTo(87_000)
         assertThat(effects.filterIsInstance<TrainingEffect.PhaseCue>()).hasSize(100)
 
         advanceTimeBy(500_000)
@@ -65,7 +65,7 @@ class TrainingSessionDriverTest {
         runCurrent()
         advanceTimeBy(1_200)
         runCurrent()
-        assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.RELEASE)
+        assertThat(driver.state.value.phase).isEqualTo(TrainingPhase.LIFT)
         assertThat(driver.state.value.globalRep).isEqualTo(2)
 
         driver.cancelSession()

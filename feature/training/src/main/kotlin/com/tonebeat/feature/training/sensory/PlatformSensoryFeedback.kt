@@ -80,7 +80,7 @@ class PlatformSensoryFeedback(
         val activePlayer = musicPlayer ?: runCatching {
             MediaPlayer.create(appContext, R.raw.program_music, audioAttributes, 0)
         }.getOrNull()?.also { created ->
-            created.isLooping = false
+            created.isLooping = true
             created.setVolume(MUSIC_VOLUME, MUSIC_VOLUME)
             musicPlayer = created
         }

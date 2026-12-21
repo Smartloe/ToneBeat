@@ -19,15 +19,15 @@ class TrainingEngineTest {
     ).state
 
     @Test
-    fun `default program mixes 25 fast 15 medium and 10 long reps over 58 seconds`() {
+    fun `default program mixes 25 fast 15 medium and 10 long reps over 87 seconds`() {
         assertThat(program.totalReps).isEqualTo(50)
-        assertThat(program.totalDurationMs).isEqualTo(58_000)
+        assertThat(program.totalDurationMs).isEqualTo(87_000)
         assertThat(program.countOf(RepKind.FAST)).isEqualTo(25)
         assertThat(program.countOf(RepKind.MEDIUM)).isEqualTo(15)
         assertThat(program.countOf(RepKind.LONG)).isEqualTo(10)
-        assertThat(program.durationMsOf(RepKind.FAST)).isEqualTo(20_000)
-        assertThat(program.durationMsOf(RepKind.MEDIUM)).isEqualTo(15_000)
-        assertThat(program.durationMsOf(RepKind.LONG)).isEqualTo(23_000)
+        assertThat(program.durationMsOf(RepKind.FAST)).isEqualTo(30_000)
+        assertThat(program.durationMsOf(RepKind.MEDIUM)).isEqualTo(27_000)
+        assertThat(program.durationMsOf(RepKind.LONG)).isEqualTo(30_000)
         assertThat(program.reps.take(5).map { it.kind }).containsExactly(
             RepKind.FAST,
             RepKind.FAST,
@@ -41,73 +41,73 @@ class TrainingEngineTest {
     }
 
     @Test
-    fun `start enters lift with first fast rep and 300ms deadline`() {
+    fun `start enters lift with first fast rep and 400ms deadline`() {
         val transition = TrainingEngine.reduce(
             TrainingState(),
             TrainingInput.Start(program, "s1", 100),
         )
         assertThat(transition.state.phase).isEqualTo(TrainingPhase.LIFT)
         assertThat(transition.state.globalRep).isEqualTo(1)
-        assertThat(transition.state.phaseEndsAtMs).isEqualTo(400)
+        assertThat(transition.state.phaseEndsAtMs).isEqualTo(500)
         assertThat(transition.effects).containsExactly(TrainingEffect.PhaseCue(TrainingPhase.LIFT))
     }
 
     @Test
     fun `fast and medium lift and release boundaries are exact`() {
         var state = start()
-        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(299)).state
+        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(399)).state
         assertThat(state.phase).isEqualTo(TrainingPhase.LIFT)
 
-        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(300)).state
+        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(400)).state
         assertThat(state.phase).isEqualTo(TrainingPhase.RELEASE)
-        assertThat(state.phaseEndsAtMs).isEqualTo(800)
+        assertThat(state.phaseEndsAtMs).isEqualTo(1_200)
 
-        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(799)).state
+        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(1_199)).state
         assertThat(state.phase).isEqualTo(TrainingPhase.RELEASE)
 
-        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(800)).state
+        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(1_200)).state
         assertThat(state.phase).isEqualTo(TrainingPhase.LIFT)
         assertThat(state.globalRep).isEqualTo(2)
-        assertThat(state.phaseEndsAtMs).isEqualTo(1_100)
+        assertThat(state.phaseEndsAtMs).isEqualTo(1_600)
 
-        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(1_600)).state
+        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(2_400)).state
         assertThat(state.phase).isEqualTo(TrainingPhase.LIFT)
         assertThat(state.globalRep).isEqualTo(3)
         assertThat(program.cursorFor(state.globalRep).kind).isEqualTo(RepKind.MEDIUM)
-        assertThat(state.phaseEndsAtMs).isEqualTo(2_100)
+        assertThat(state.phaseEndsAtMs).isEqualTo(3_200)
 
-        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(2_100)).state
+        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(3_200)).state
         assertThat(state.phase).isEqualTo(TrainingPhase.RELEASE)
-        assertThat(state.phaseEndsAtMs).isEqualTo(2_600)
+        assertThat(state.phaseEndsAtMs).isEqualTo(4_200)
     }
 
     @Test
-    fun `long hold uses 1300ms lift and 1000ms release in the mixed stream`() {
-        var state = TrainingEngine.reduce(start(), TrainingInput.AdvanceTo(3_400)).state
+    fun `long hold uses 1500ms lift and 1500ms release in the mixed stream`() {
+        var state = TrainingEngine.reduce(start(), TrainingInput.AdvanceTo(5_400)).state
         assertThat(state.phase).isEqualTo(TrainingPhase.LIFT)
         assertThat(state.globalRep).isEqualTo(5)
         assertThat(program.cursorFor(state.globalRep).kind).isEqualTo(RepKind.LONG)
-        assertThat(state.phaseEndsAtMs).isEqualTo(4_700)
+        assertThat(state.phaseEndsAtMs).isEqualTo(6_900)
 
-        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(4_699)).state
+        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(6_899)).state
         assertThat(state.phase).isEqualTo(TrainingPhase.LIFT)
 
-        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(4_700)).state
+        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(6_900)).state
         assertThat(state.phase).isEqualTo(TrainingPhase.RELEASE)
-        assertThat(state.phaseEndsAtMs).isEqualTo(5_700)
+        assertThat(state.phaseEndsAtMs).isEqualTo(8_400)
 
-        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(5_700)).state
+        state = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(8_400)).state
         assertThat(state.phase).isEqualTo(TrainingPhase.LIFT)
         assertThat(state.globalRep).isEqualTo(6)
-        assertThat(state.phaseEndsAtMs).isEqualTo(6_000)
+        assertThat(state.phaseEndsAtMs).isEqualTo(8_800)
     }
 
     @Test
-    fun `full session completes once at 58 seconds with 100 phase cues`() {
+    fun `full session completes once at 87 seconds with 100 phase cues`() {
         var state = start()
         val effects = mutableListOf<TrainingEffect>()
         var time = 0L
-        while (time < 58_000) {
+        while (time < 87_000) {
             time += 100
             val transition = TrainingEngine.reduce(state, TrainingInput.AdvanceTo(time))
             state = transition.state
@@ -115,12 +115,12 @@ class TrainingEngineTest {
         }
         assertThat(state.phase).isEqualTo(TrainingPhase.COMPLETE)
         assertThat(state.globalRep).isEqualTo(50)
-        assertThat(state.completedAtMs).isEqualTo(58_000)
+        assertThat(state.completedAtMs).isEqualTo(87_000)
         assertThat(effects.filterIsInstance<TrainingEffect.Completed>()).hasSize(1)
         assertThat(effects.filterIsInstance<TrainingEffect.PhaseCue>()).hasSize(99)
         val completed = effects.filterIsInstance<TrainingEffect.Completed>().single()
         assertThat(completed.totalReps).isEqualTo(50)
-        assertThat(completed.durationMs).isEqualTo(58_000)
+        assertThat(completed.durationMs).isEqualTo(87_000)
     }
 
     @Test
