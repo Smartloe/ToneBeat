@@ -33,8 +33,8 @@
 - `TrainingEngine` 每次按 `program.cursorFor(globalRep)` 取当前 `kind` 与升降时长，`TrainingState` 只保留 `globalRep`，不再有阶段索引；`TrainingSessionDriver` 仍以单调时钟单协程推进。
 - `ToneBeatViewModel.startTraining()` 先进入 3 秒本地倒计时状态（`countdown=3→2→1`），再调用 `driver.start(program)`；取消/退后台/失焦会取消倒计时且不开始。倒计时不属于打卡时长。
 - `TrainingPhase`: `IDLE / LIFT / RELEASE / COMPLETE`。每次阶段切换产生 `PhaseCue`，`LIFT` 与 `RELEASE` 分别触发提示音与震动；整轮完成产生唯一 `Completed(totalReps=50, durationMs=58000)` 并按既有 `sessionId` 幂等记录一组 / 50 次 / 58 秒。
-- 界面：`FallingNoteChart` 是 `:core:rhythm` 的纯逻辑排程，为每个 `TrainingRep` 的 `LIFT` / `RELEASE` 起点各生成一个单轨音符（全部位于居中轨道 `lane=0`），共 100 个；不跳过开头音符，因此从会话第 0ms 起每个提示都与滑块落到判定线同一时刻；长保持的 `LIFT` 音符带 1300ms 长条 `holdMs`。`FallingRhythmStage` 用帧回调读取同一单调时钟绘制：画面正中一条发光轨道、音符由上向下掉落，到判定线时接收器与扩散光环发光；长保持音符到线后钉在判定线、长条逐渐消耗；画面不接收触控、不计分、不参与判定。`RhythmProgressRow` 显示三类滑块各自的完成进度。
-- 配色为 Aurora 深色主题：深靛紫背景，快收霓虹青（primary）、中等薰衣草紫（secondary）、长保持珊瑚橙（tertiary）；轨道面板与卡片使用同一套靛紫层级色，主按钮为青→紫渐变。
+- 界面：`FallingNoteChart` 是 `:core:rhythm` 的纯逻辑排程，为每个 `TrainingRep` 的 `LIFT` / `RELEASE` 起点各生成一个单轨音符（全部位于居中轨道 `lane=0`），共 100 个；不跳过开头音符，因此从会话第 0ms 起每个提示都与滑块落到判定线同一时刻；长保持的 `LIFT` 音符带 1300ms 长条 `holdMs`。`FallingRhythmStage` 用帧回调读取同一单调时钟绘制：画面正中一条发光轨道、音符由上向下掉落，到判定线时接收器与扩散光环发光；长保持音符到线后钉在判定线、长条逐渐消耗；画面不接收触控、不计分、不参与判定。`SessionProgressBar` 只显示整轮细进度条；首页用三色圆点图例标识快收 / 中等 / 长保持。
+- 配色为简约 Aurora 深色主题：纯平深靛紫背景，快收霓虹青（primary）、中等薰衣草紫（secondary）、长保持珊瑚橙（tertiary）；不叠渐变与装饰层，主按钮为纯色，轨道面板为扁平深色。
 - 配乐 `program_music.m4a` 58 秒随会话播放并在完成/取消/退后台停止；每个阶段边界仍由 `PhaseCue` 触发震动与提示音（`SoundPool`，默认关闭）。
 ## 数据
 
