@@ -51,11 +51,10 @@ const val BASELINE_RATIO = 0.68f
 const val REST_CALIPER_DP = 144f
 private const val RIPPLE_DURATION_MS = 420L
 
-fun blockWidthDp(kind: RepKind): Float = when (kind) {
-    RepKind.FAST -> 68f
-    RepKind.MEDIUM -> 50f
-    RepKind.LONG -> 36f
-}
+/** All sliders share the fast/short block width; only heights vary by duration. */
+const val UNIFORM_BLOCK_WIDTH_DP = 68f
+
+fun blockWidthDp(@Suppress("UNUSED_PARAMETER") kind: RepKind): Float = UNIFORM_BLOCK_WIDTH_DP
 
 /**
  * Visual-only single-axis falling-block stage. One sharp rectangular block
