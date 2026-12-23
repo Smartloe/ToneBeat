@@ -1,6 +1,8 @@
 # 小红书小工具版（离线 H5）
 
-`minitool/` 是 ToneBeat 的小红书小工具实现，使用离线 H5（`index.html` + `assets/style.css` + `assets/app.js` + 包内配乐）实现，不联网、不上传练习数据。
+`minitool/` 是 ToneBeat 的小红书小工具实现，使用离线 H5（`index.html` + 根目录 `style.css` / `app.js` + `audio/program_music.m4a` 包内配乐）实现，不联网、不上传练习数据。
+
+> 注意：`assets/` 会被平台当作按需优化静态资源目录，入口 JS/CSS 必须放在 `assets/` 之外（否则已发布版本可能提示“资源下载失败”）；本工具体积很小，所有资源都随主包下发，不使用 `assets/`。
 
 ## 产物
 
